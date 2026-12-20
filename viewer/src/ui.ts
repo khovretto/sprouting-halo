@@ -9,7 +9,7 @@ import { toggleSheet } from './hotkeys';
 import { ButtonApi, FolderApi, Pane } from 'tweakpane';
 import { defaults, Params } from './params';
 import paramsSource from './params.ts?raw';
-import { FOLDER_HINTS, FOLDERS, FolderSpec, LABELS, MACROS, macroPos, macroValue, MOVEMENTS, TIPS } from './panel-layout';
+import { FOLDER_HINTS, FOLDERS, FolderSpec, HIDDEN_KEYS, LABELS, MACROS, macroPos, macroValue, MOVEMENTS, TIPS } from './panel-layout';
 import { installTooltips, tip } from './tooltip';
 import { installSelectMenus } from './select-menu';
 import { GradientEditor } from './gradient-editor';
@@ -29,6 +29,7 @@ type Spec = { min?: number; max?: number; step?: number; options?: Record<string
  *  shapes that flip over). */
 const HARD: Record<string, [number, number]> = {
   'source.port': [1, 65535],
+  'vts.port': [1, 65535],
   'scene.layers': [1, 17],
   'scene.scopeLayer': [0, 16],
   'layout.tierFrom': [1, 99],
@@ -85,6 +86,11 @@ const RANGES: Record<string, Spec> = {
   'source.mode': { options: { 'Auto (live when connected)': 'auto', 'Live taps only': 'live', 'Fake singer': 'fake' } },
   'source.port': { min: 1, max: 65535, step: 1 },
   'source.holdSeconds': { min: 0, max: 10 },
+  'vts.move': { min: 0, max: 2 },
+  'vts.rotate': { min: -2, max: 2 },
+  'vts.size': { min: 0, max: 2 },
+  'vts.smooth': { min: 0, max: 0.5 },
+  'vts.port': { min: 1, max: 65535, step: 1 },
   'scene.layers': { min: 1, max: 17, step: 1 },
   'scene.timeScale': { min: 0, max: 4 },
   'scene.viewRadius': { min: 1, max: 3.5 },
@@ -429,6 +435,12 @@ export interface UIActions {
   /** Set every Sprout Tap's theme, amount and colour back to Auto (they follow the look). */
   tapsToAuto(): void;
   clearAvatar(): void;
+  /** VTube Studio: pin to the point clicked next on the avatar / to the model as a whole. */
+  vtsPick(): void;
+  vtsModel(): void;
+  /** VTube Studio: the avatar as it is now is where the picture fits. */
+  vtsRecentre(): void;
+  vtsUnpin(): void;
   /** Called after the user changed something in the panel (not for remote updates). */
   changed(): void;
 }
@@ -439,6 +451,8 @@ export interface UIStatus {
   layers: string;
   pitch: string;
   voice: string;
+  /** Following the avatar in VTube Studio ('' = switched off: the row is hidden). */
+  vts: string;
 }
 
 export interface UI {
@@ -774,6 +788,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
     layers: stat('layers', '', 'Live tracks (a halo each) and recorded takes (a tree each).'),
     pitch: stat('pitch', 'pitch', 'The note the first live track is singing, in cents off the note, and the vibrato rate when there is vibrato.'),
     voice: stat('voice', 'voice', 'Effort: soft (0) to full voice (1), from the overtones, so 0.5 = how you usually sing and mic distance does not matter. Breath: how airy the singing is (only while a note is sung; inhales do not count). Soft: what the visuals use, high for soft, airy singing. G opens the voice scope to see them over time'),
+    vts: stat('vts', 'avatar', 'Following your avatar in VTube Studio (Setup, Follow the avatar): the connection, and what the picture is pinned to.'),
   };
   const shown: Partial<UIStatus> = {};
   const showStatus = () => {
@@ -782,6 +797,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
       shown[k] = status[k];
       statEls[k].textContent = status[k] || '–';
     }
+    statEls.vts.parentElement!.style.display = status.vts ? '' : 'none';
     statusBox.dataset.feed = status.feed.startsWith('live') ? 'live' : status.feed.startsWith('waiting') ? 'waiting' : 'fake';
   };
   showStatus();
@@ -1193,7 +1209,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
   const extra = new Map<string, string[]>();
   const unsorted: string[] = [];
   for (const path of PATHS) {
-    if (placed.has(path)) continue;
+    if (placed.has(path) || HIDDEN_KEYS.has(path)) continue;
     const section = path.split('.')[0];
     const f = FOLDERS.find((x) => x.catchSections?.includes(section));
     if (f) extra.set(f.id, [...(extra.get(f.id) ?? []), path]);
@@ -1344,6 +1360,15 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
       action(confirmButton(folder, 'Set every tap to Auto', 'Click again: every tap follows this look', () => actions.tapsToAuto()),
         'Every Sprout Tap window: Theme, Leaves and Colour back to Auto, so every track follows the look picked here. A tap set to its own theme or colour keeps it until then (asks for a second click).');
     }
+    if (spec.id === 'vts') {
+      action(folder.addButton({ title: 'Pin to a point on the avatar…' }), 'Then click your avatar in the VTube Studio window, where the picture should hold on (the forehead or the hair behind it works well). The picture follows that spot from then on: its place, its tilt and its size. Fit the picture to the avatar first; where the avatar is at the click is where it fits. Switches following on.')
+        .on('click', () => actions.vtsPick());
+      action(folder.addButton({ title: 'Follow the whole model' }), 'Follow the model only when you drag or turn it in VTube Studio, not the head as it moves with your face. For a VTube Studio that cannot track a point. Switches following on.')
+        .on('click', () => actions.vtsModel());
+      action(folder.addButton({ title: 'Re-centre here' }), 'The avatar as it is right now is where the picture fits: use it after changing Fit to avatar, or when the avatar was tilted at the moment you pinned.')
+        .on('click', () => actions.vtsRecentre());
+      action(confirmButton(folder, 'Unpin', 'Click again to unpin', () => actions.vtsUnpin()), 'Forget the pin: the picture stays where Fit to avatar puts it (asks for a second click).');
+    }
     if (spec.id === 'commit') {
       action(folder.addButton({ title: 'Test: commit the live take' }), 'Fake singer: pretend the live take finished recording, to watch the planting animation.')
         .on('click', () => {
@@ -1366,7 +1391,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
     }
     if (spec.id === 'backup') {
       action(folder.addButton({ title: 'Export everything (.json)' }), 'Save every setting and your own presets to one file (a backup, or to move to another browser).')
-        .on('click', () => download('sprout-settings.json', { sprout: 'settings', version: 2, params: p, presets: store }));
+        .on('click', () => download('sprout-settings.json', { sprout: 'settings', version: 2, params: { ...p, vts: { ...p.vts, token: '' } }, presets: store }));
       const importAll = action(folder.addButton({ title: 'Import…' }), 'Load a settings file or a preset file.');
       importAll.on('click', () => importFile(null, (message) => {
         importAll.title = message;

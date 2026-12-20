@@ -14,6 +14,8 @@ layout(location = 5) in vec4 a_extra; // x: how much it moves about its own stal
 const int MAX_LAYERS = 32;
 uniform vec4 u_org[MAX_LAYERS];
 uniform vec4 u_mat[MAX_LAYERS];
+uniform vec4 u_pin;                 // the pin: 2x2 matrix (columns: xy, zw) ...
+uniform vec2 u_pinT;                // ... and offset, applied to halo space (vts.ts)
 uniform vec4 u_view;
 uniform float u_px;
 
@@ -117,5 +119,6 @@ void main() {
   v_seed = a_shape.w;
   v_leaf = vec4(cos(roll), sin(roll), dirW);
   v_leaf2 = vec4(pitch, u_leaf3d * u_l3a.x, 0.0, 0.0);
-  gl_Position = vec4((P - u_view.zw) * u_view.xy, 0.0, 1.0);
+  vec2 Pp = vec2(u_pin.x * P.x + u_pin.z * P.y, u_pin.y * P.x + u_pin.w * P.y) + u_pinT;
+  gl_Position = vec4((Pp - u_view.zw) * u_view.xy, 0.0, 1.0);
 }

@@ -34,6 +34,15 @@ export class Overlay {
     const px = (x: number) => (x - view.cx) * view.s + view.W / 2;
     const py = (y: number) => view.H / 2 - (y - view.cy) * view.s;
     const a = p.avatar;
+    // The pin (vts.ts) moves the preview avatar and the guides with the picture: the same
+    // transform, in pixels.
+    ctx.save();
+    if (view.pin) {
+      const m = view.pin, s = view.s, x0 = view.cx - view.W / (2 * s), y0 = view.cy + view.H / (2 * s);
+      ctx.setTransform(m.a, -m.b, -m.c, m.d,
+        s * (m.a * x0 + m.c * y0 + m.tx - view.cx) + view.W / 2,
+        view.H / 2 - s * (m.b * x0 + m.d * y0 + m.ty - view.cy));
+    }
 
     if (p.scene.showAvatar && p.avatar.useImage && this.image) {
       const img = this.image;
@@ -116,5 +125,6 @@ export class Overlay {
         ctx.fill();
       }
     }
+    ctx.restore();
   }
 }

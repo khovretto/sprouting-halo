@@ -55,6 +55,7 @@ export const FOLDER_HINTS: Record<string, string> = {
   commit: 'What happens when a take finishes recording (the halo winds up and is planted as the new tree) and when a take is deleted.',
   // Setup
   fit: 'Fit the overlay to your avatar: framing, halo position and size, where the trees grow from, and the keep-out region behind your head and body.',
+  vts: 'Pin the whole picture to your avatar in VTube Studio, so it moves, turns and grows with it. Needs VTube Studio running with "Start API (allow plugins)" switched on in its settings; it asks once whether to allow "Sprouting Halo". Fit the picture to your avatar first (Fit to avatar), then pin.',
   connection: 'Where the voice data comes from (Sprout.exe or the fake singer) and whether panel changes are shared with other open viewers such as OBS.',
   perf: 'How often and how large the picture is drawn. Lower values leave more of the graphics card to OBS, VTube Studio and your browser. Shared with the OBS page. Hidden pages and OBS sources that are not shown draw nothing at all.',
   detect: 'How Sprout.exe recognises things in your voice. These live in Sprout.exe (saved next to it), so every viewer and OBS use the same values; a viewer that connects shows them. Needs Sprout.exe running: the fake singer always sings with clear vibrato.',
@@ -191,6 +192,11 @@ export const FOLDERS: FolderSpec[] = [
       'layout.downGap', 'avatar.avoid'],
     advanced: ['avatar.headX', 'avatar.headY', 'avatar.headR', 'avatar.bodyTopY', 'avatar.bodyBottomY', 'avatar.bodyR'],
     catchSections: ['avatar'],
+  },
+  {
+    id: 'vts', tab: 'setup', title: 'Follow the avatar', note: 'VTube Studio',
+    keys: ['vts.enabled', 'vts.move', 'vts.rotate', 'vts.size', 'vts.smooth'],
+    advanced: ['vts.port'],
   },
   {
     id: 'connection', tab: 'setup', title: 'Connection & sync',
@@ -360,6 +366,8 @@ export const LOCAL_KEYS = new Set([
   'scene.backdrop', 'scene.showAvatar', 'scene.showGuides', 'avatar.opacity', 'avatar.useImage', 'avatar.imageX',
   'avatar.imageY', 'avatar.imageHeight', 'scene.showScope', 'scene.scopeLayer', 'scene.scopeSeconds',
 ]);
+/** Settings with no row in the panel (kept, saved and synced like any other). */
+export const HIDDEN_KEYS = new Set(['vts.token', 'vts.pin']);
 /** Fit to this avatar and palette: synced, never part of a preset. */
 export const RIG_KEYS = new Set([
   'scene.viewRadius', 'scene.centerX', 'scene.centerY', 'halo.restRadius', 'halo.restY', 'halo.openRadius', 'halo.openY',
@@ -371,7 +379,7 @@ export const RIG_KEYS = new Set([
 
 export function scopeOf(path: string): Scope {
   if (LOCAL_KEYS.has(path) || path.startsWith('fake.')) return 'local';
-  if (RIG_KEYS.has(path) || path.startsWith('avatar.') || path.startsWith('perf.')) return 'rig';
+  if (RIG_KEYS.has(path) || path.startsWith('avatar.') || path.startsWith('perf.') || path.startsWith('vts.')) return 'rig';
   return 'look';
 }
 
@@ -676,7 +684,17 @@ for (const r of ['colBranch', 'colLeaf', 'colAccent', 'colHalo'])
     [`${r}.perTake`]: 'Each further take starts this far along the gradient, so takes get different colours from one gradient.',
     [`${r}.scatter`]: 'Each leaf picks a colour this far around its place on the gradient (sparkle).',
   });
+Object.assign(LABELS, {
+  'vts.enabled': 'follow the avatar', 'vts.move': 'moves with it', 'vts.rotate': 'turns with it', 'vts.size': 'grows with it',
+  'vts.smooth': 'catch-up time (s)', 'vts.port': 'VTube Studio port',
+});
 Object.assign(TIPS, {
+  'vts.enabled': 'Connect to VTube Studio and move the picture with what it is pinned to. Off: the picture stays where Fit to avatar put it.',
+  'vts.move': 'How far the picture moves when the avatar moves. 1 = exactly as far, when the VTube Studio source fills the OBS canvas like this one. If that source is scaled or cropped in OBS, set this until the halo stays on the head when you drag the model.',
+  'vts.rotate': 'How far the picture turns when the avatar tilts (pinned to a point) or when you turn the model. 0 = it stays upright. Negative = the other way.',
+  'vts.size': 'How much the picture grows and shrinks with the avatar (zooming the model, leaning toward the camera). 0 = it keeps its size. Works with a point pin only.',
+  'vts.smooth': 'Seconds the picture takes to catch up with the avatar. 0 = at once; a little hides the jitter of face tracking.',
+  'vts.port': 'The port of VTube Studio\'s plugin API (its settings show it; 8001 unless you changed it).',
   'glow.tint': 'A colour the glow leans toward; the branches and leaves keep their own colours.',
   'glow.tintAmount': 'How far the glow leans toward the glow colour.',
 });

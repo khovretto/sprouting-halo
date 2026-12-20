@@ -32,6 +32,8 @@ The parts keep the short name Sprout: **Sprout.exe** (the app) and **Sprout Tap*
   Minimal, Neon stage, Rainbow, Cherry blossom, Autumn, Dark & twisted, Black briar), 12 Reaction
   presets for how it answers the voice, and themes (leaves, thorns, Christmas wreath, briar, or your own
   made from PNG pictures).
+- **Follows your avatar.** Pin the picture to a point on your model in VTube Studio (through its
+  plugin API): the halo and the trees move, tilt and grow with your head.
 - **Per-track control from the DAW.** Each Sprout Tap window sets its track's role and, if you
   want, its own theme, leaf amount and colour. Everything else follows the look.
 - **One settings panel for everything,** synced live between the browser you tweak in and the
@@ -102,6 +104,7 @@ npm --prefix viewer run build
 | `build/Release/fake_tap.exe` | Test tool: fake sung takes, no DAW needed |
 | `build/Release/spout_snapshot.exe` | Test tool: saves one Spout frame as a PNG |
 | `build/Release/pitch_test.exe` | Test tool: scores the pitch tracker on `bench/data/synth` |
+| `tools/fake_vts.mjs` | Test tool (Node.js): a stand-in for VTube Studio's plugin API with a moving model |
 
 To make a release zip (Sprout.exe, `web`, the plugin, docs and licences in one folder):
 
@@ -121,6 +124,13 @@ build/Release/fake_tap.exe --takes 3
 
 Or open the viewer on its own: `npm --prefix viewer run dev`, then `http://localhost:5173/?offline`.
 With no Sprout.exe it plays a built-in fake singer, so every look can be tried in the browser.
+
+To try "Follow the avatar" without VTube Studio, run a stand-in for its plugin API (it moves a
+made-up model and clicks its head for you when you press Pin):
+
+```bash
+node tools/fake_vts.mjs
+```
 
 ## Documentation
 

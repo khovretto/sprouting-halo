@@ -147,6 +147,8 @@ export interface View {
   cy: number;
   W: number;
   H: number;
+  /** Everything drawn is moved by this first (halo space: P' = M P + T; vts.ts). */
+  pin?: { a: number; b: number; c: number; d: number; tx: number; ty: number; k: number };
 }
 
 export interface GlowSettings {
@@ -354,7 +356,10 @@ export class Renderer {
       u_leaf3d: Math.min(1, Math.max(0, glow.leaf3d ?? 0)),
       ...leaf3dUniforms(glow.leaves3d),
       u_view: [(2 * view.s) / view.W, (2 * view.s) / view.H, view.cx, view.cy],
-      u_px: 1 / view.s,
+      u_pin: view.pin ? [view.pin.a, view.pin.b, view.pin.c, view.pin.d] : [1, 0, 0, 1],
+      u_pinT: view.pin ? [view.pin.tx, view.pin.ty] : [0, 0],
+      // World units per pixel before the pin: the pin's scale makes a unit that many pixels more.
+      u_px: 1 / (view.s * (view.pin?.k ?? 1)),
     };
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);

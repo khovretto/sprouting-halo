@@ -13,6 +13,7 @@ import { branchNatural, loadThemes, onThemesChanged, themeDef } from './themes';
 import { buildThemeEditor } from './theme-editor';
 import { Ink, InkWave, inkAt, inkPt, MixWay, newInk, ringS, setInk, waveAt } from './colour';
 import { LABELS } from './panel-layout';
+import { pinMatrix, PinFollower, VtsLink } from './vts';
 import { clearAvatarImage, loadAvatarImage, pickAvatarImage } from './avatar-image';
 import { LayerMotion, Wind } from './motion';
 import { CommitAnimation, CommitHooks, CommitTarget, HaloSnapshot } from './growth/commit';
@@ -210,7 +211,7 @@ function start() {
   let scopeTarget = '';
   const fake = new FakeSource(params.fake.seed);
   const live = new LiveSource();
-  const status: UIStatus = { feed: '', layers: '', pitch: '', voice: '' };
+  const status: UIStatus = { feed: '', layers: '', pitch: '', voice: '', vts: '' };
   const clientId = Math.random().toString(36).slice(2);
 
   const backUnder = new Instances(), back = new Instances(), backDeco = new Instances();
@@ -355,6 +356,41 @@ function start() {
     live.send({ type: 'detect', ...params.detect, from: clientId });
   };
   const sendAction = (name: string) => live.send({ type: 'action', from: clientId, name });
+
+  // ---- Following the avatar in VTube Studio (vts.ts) -------------------------------------------
+  // The token and the pin are settings: saved here and sent to the other viewers like a panel
+  // change. Only a page with a panel asks VTube Studio for permission.
+  const setVts = (key: 'token' | 'pin', v: string) => {
+    params.vts[key] = v;
+    saveParams(params);
+    sendParams();
+    ui?.refresh();
+  };
+  const vts = new VtsLink({
+    canAsk: !obs,
+    token: () => params.vts.token,
+    setToken: (v) => setVts('token', v),
+    pin: () => params.vts.pin,
+    setPin: (v) => setVts('pin', v),
+  });
+  const follower = new PinFollower();
+  function vtsStep(dt: number) {
+    const v = params.vts, on = v.enabled && !themesPage;
+    vts.update(on, v.port);
+    status.vts = on ? vts.status(v.port) : '';
+    follower.update(dt, on ? vts.pin : null, vts.pose, v.smooth);
+  }
+  /** A pin button: following on, then the button's own work. */
+  const vtsDo = (run: () => void) => {
+    if (!params.vts.enabled) {
+      params.vts.enabled = true;
+      saveParams(params);
+      sendParams();
+      ui?.refresh();
+    }
+    vts.update(true, params.vts.port);
+    run();
+  };
   // Settings are only ever sent when someone changes them in a panel; connecting never pushes a
   // viewer's stored settings onto the others. A viewer that connects adopts the latest shared ones.
   live.onMessage = (msg: ViewerMessage) => {
@@ -457,6 +493,10 @@ function start() {
           void clearAvatarImage();
         },
         deleteTake: () => runAction('delete', true),
+        vtsPick: () => vtsDo(() => vts.pick()),
+        vtsModel: () => vtsDo(() => vts.followModel()),
+        vtsRecentre: () => vts.recentre(),
+        vtsUnpin: () => vts.unpin(),
         toggleFake: () => toggleFake(),
         endPhrase: () => runAction('phraseEnd', true),
         changed: () => {
@@ -1883,6 +1923,10 @@ function start() {
       glCanvas.height = H;
     }
     const view: View = { s: Math.min(W, H) / 2 / params.scene.viewRadius, cx: params.scene.centerX, cy: params.scene.centerY, W, H };
+    // Pinned to the avatar in VTube Studio: everything moves, turns and grows with it.
+    const pinNow = vts.pin;
+    if (pinNow && !follower.identity)
+      view.pin = pinMatrix(follower, pinNow.ref, { cx: view.cx, cy: view.cy, hw: W / 2 / view.s, hh: H / 2 / view.s }, params.vts);
     const tGpu0 = performance.now();
     perfAdd('build', tGpu0 - tDraw0);
     Object.assign(glowArgs, params.glow, { sheen: params.look.leafSheen, sheenColour: params.look.sheenColour, leaf3d: params.look.leaf3d, leaves3d: params.leaves3d });
@@ -1894,7 +1938,7 @@ function start() {
       // The 2D preview overlay is redrawn only when something it shows changed (with guides on it
       // follows the plants, so then every frame).
       const a = params.avatar, sc = params.scene;
-      const key = sc.showGuides ? '' : [W, H, view.s, view.cx, view.cy, sc.showAvatar, a.useImage, a.opacity, a.imageX, a.imageY,
+      const key = sc.showGuides || view.pin ? '' : [W, H, view.s, view.cx, view.cy, sc.showAvatar, a.useImage, a.opacity, a.imageX, a.imageY,
         a.imageHeight, a.headX, a.headY, a.headR, a.bodyTopY, a.bodyBottomY, a.bodyR].join();
       if (key === '' || key !== overlayKey || overlay.image !== overlayImage) {
         overlayKey = key;
@@ -1941,7 +1985,7 @@ function start() {
 
   /** Someone sings, or something is being planted, pruned or faded out: draw at the full rate. */
   function sceneActive() {
-    if (commits.length || dying.length || endingHalos.length) return true;
+    if (commits.length || dying.length || endingHalos.length || follower.moving) return true;
     for (const h of halos) if (h.drive.voice || h.drive.energy > 0.03 || h.drive.flash > 0.03) return true;
     for (const s of slots) if (s.drive.voice || s.drive.energy > 0.03 || s.drive.flash > 0.03) return true;
     return false;
@@ -1987,6 +2031,7 @@ function start() {
       const dt = obs ? realDt : params.scene.paused ? 0 : realDt * params.scene.timeScale;
       const t0 = performance.now();
       for (let i = 0; i < steps; i++) simulate(dt, realDt);
+      vtsStep(elapsed);
       perfAdd('sim', performance.now() - t0);
       if (sceneActive()) activeUntil = now + IDLE_HOLD;
       draw();
@@ -2016,6 +2061,9 @@ function start() {
     halos: () => halos,
     commits: () => commits,
     view: () => lastView,
+    /** Following the avatar: the link's state, the latest pose and the eased offset. */
+    vts: () => ({ state: vts.state, status: status.vts, pin: vts.pin, pose: vts.pose,
+      offset: { dx: follower.dx, dy: follower.dy, rot: follower.rot, logSize: follower.logSize } }),
     /** Shape checks for each take's newest tree (docs/fable-consult.md, A7). */
     metrics: () => slots.map((s, k) => {
       const g = s.gens.current ?? s.gens.gens[s.gens.gens.length - 1];

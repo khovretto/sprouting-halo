@@ -129,6 +129,39 @@ These "fit" settings belong to your avatar, not to a look: presets never change 
 `http://localhost:7777/controls` shows the panel without drawing anything, handy on a second
 monitor while OBS shows the overlay.
 
+### Follow the avatar (VTube Studio)
+
+The picture can be pinned to your avatar, so the halo and the trees move, tilt and grow with it
+instead of standing still behind it.
+
+1. In VTube Studio open the settings and switch on **Start API (allow plugins)**. The port shown
+   there is 8001 unless you changed it.
+2. Fit the picture to your avatar as above, with the avatar at rest.
+3. **Setup → Follow the avatar → Pin to a point on the avatar…** VTube Studio asks once whether
+   to allow "Sprouting Halo": allow it. Then click your avatar **in the VTube Studio window**, on
+   the spot the picture should hold on to (the forehead, or the hair behind the head). The status
+   in the panel's head reads "pinned to a point".
+4. From then on the picture follows that spot: where it is, how it is tilted and how big it is.
+   If the avatar was not at rest when you clicked, or you change Fit to avatar later, press
+   **Re-centre here** with the avatar at rest.
+
+| Setting | What it does |
+| --- | --- |
+| follow the avatar | Connects to VTube Studio and follows the pin. Off: the picture stays where Fit to avatar put it. |
+| moves with it | How far the picture moves with the avatar. 1 is right when the VTube Studio source fills the OBS canvas, as the Sprout source does. If that source is scaled or cropped in OBS, change this until the halo stays on the head while you drag the model. |
+| turns with it | How far it tilts with the avatar. 0 keeps it upright; negative turns it the other way. |
+| grows with it | How much it grows and shrinks with the avatar (point pins only). |
+| catch-up time | Seconds the picture takes to catch up. A little hides the jitter of face tracking. |
+
+**Follow the whole model** follows the model only when you drag, turn or zoom it in VTube Studio,
+not the head as it moves with your face. Use it when the status says that this VTube Studio
+cannot pin to a point: pinning to a point needs a VTube Studio with ArtMesh tracking in its
+plugin API (in the beta version first). Zooming the model is not followed in this mode.
+
+The permission and the pin are saved with the other settings and reach the OBS source through
+Sprout.exe, so pin from the browser, not inside OBS. While the picture follows the avatar it is
+drawn at the full frame rate, also when nobody sings.
+
 ## 7. The settings panel
 
 The panel has a fixed head and, under it, three tabs of folders that scroll.
@@ -152,7 +185,7 @@ The panel has a fixed head and, under it, three tabs of folders that scroll.
 | --- | --- |
 | **Look** | Theme & leaves (with 3D leaves and Falling leaves), Colours, Tree shape (with Twist & rope), Live halo, Glow, Many takes. |
 | **Reaction** | Growing, Pauses & endings, Loudness, Note starts, Pitch / effort / softness, Held notes & vibrato, Harmony, Planting & removing takes. |
-| **Setup** | Fit to avatar, Connection & sync, Performance, Voice detection, Preview, Fake singer, Backup & reset. |
+| **Setup** | Fit to avatar, Follow the avatar, Connection & sync, Performance, Voice detection, Preview, Fake singer, Backup & reset. |
 
 Each tab starts with its **preset card** (section 8) and its **combined sliders** (fullness on
 Look; liveliness and pace on Reaction, marked ◆), which move several settings at once.

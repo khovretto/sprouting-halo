@@ -111,7 +111,33 @@ Settings: every value lives in `params.ts`. The panel (`ui.ts`, grouped by `pane
 generated from it, presets (`presets.ts`) are partial `params` objects of one kind (Look / Reaction /
 testing), and sync sends `params` keys.
 
-## 5. Files on disk
+## 5. Following the avatar (VTube Studio)
+
+`viewer/src/vts.ts`. Each viewer page opens its own WebSocket to VTube Studio's plugin API
+(`ws://localhost:8001`); Sprout.exe is not involved, except that the two settings below reach the
+OBS page through the normal settings sync.
+
+- **Permission.** A page with a panel sends `AuthenticationTokenRequest` (VTube Studio asks the
+  user once) and keeps the token in `vts.token`. The OBS page never asks: it signs in when the
+  token arrives. A token VTube Studio turns down is asked for again.
+- **The pin** (`vts.pin`, a `|`-joined string). "Pin to a point" subscribes to
+  `ModelClickedEvent`; the first hit of the next click (model, ArtMesh, three vertices and their
+  weights) is the point. It is then tracked with `ArtMeshTrackingEvent` at 60 Hz: position
+  (-1..1 across VTube Studio's window), rotation and size. "Follow the whole model" uses
+  `ModelMovedEvent` instead (position and rotation; the model's `size` is not a documented
+  scale, so it is not used). The pin also holds the reference pose: where the pin was when the
+  picture fitted the avatar.
+- **The transform.** `PinFollower` eases the difference between the pose and the reference
+  (`vts.smooth`); `pinMatrix` turns it into `P' = M P + T` in halo space: a turn and a scale
+  about the pin, then the pin's own move. The renderer applies it in both vertex shaders
+  (`u_pin`, `u_pinT`) just before the view, and divides `u_px` by the scale so edges stay one
+  pixel soft. The preview overlay applies the same transform to its canvas.
+- **Physics** (planned) belongs in `PinFollower`: it gets the raw target every frame and owns the
+  state the picture is drawn with.
+
+`tools/fake_vts.mjs` answers the same messages with a moving made-up model.
+
+## 6. Files on disk
 
 | Where | File | Written by |
 | --- | --- | --- |
@@ -121,11 +147,12 @@ testing), and sync sends `params` keys.
 | Browser storage (per address) | `sprout.viewer.params.v2`, `…presets.v2`, `…panel.v1`, `…tab.v1`, `…gradients.v1` | The viewer: this browser's changed settings, saved presets, panel state, saved gradients |
 | DAW project | Sprout Tap state | The tap: role, theme, leaves, colour, own colour or gradient |
 
-## 6. Tools
+## 7. Tools
 
 | Tool | What it does |
 | --- | --- |
 | `fake_tap.exe [--takes N] [--instrument] [--seconds S] [--custom ID] [--ink #rrggbb\|GRADIENT]` | Claims slots and sings a melody up to F6 with vibrato on up to 6 takes, so Sprout.exe can be tested without a DAW. Prints the theme list it sees and every look request. |
 | `spout_snapshot.exe --out frame.png` | Saves one frame of the Spout output and a preview over a checkerboard. |
+| `node tools/fake_vts.mjs [--port N] [--deny] [--no-tracking] [--still]` | A stand-in for VTube Studio's plugin API: allows (or denies) the plugin, clicks the model's head when a viewer waits for a click, and streams the pose of a model that drifts, turns, zooms and tilts its head. |
 | `pitch_test.exe` | Scores `app/Pitch.h` on the synthetic set in `bench/data/synth`. |
 | `bench/` | Offline comparison of pitch detectors (see its README). |

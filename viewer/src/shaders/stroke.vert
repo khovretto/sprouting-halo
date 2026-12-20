@@ -13,6 +13,8 @@ layout(location = 5) in vec4 a_prev;  // the chain's point before A: xy (local),
 const int MAX_LAYERS = 32;
 uniform vec4 u_org[MAX_LAYERS];     // origin.xy
 uniform vec4 u_mat[MAX_LAYERS];     // 2x2 matrix (columns: xy, zw), rotation * scale * squash
+uniform vec4 u_pin;                 // the pin: 2x2 matrix (columns: xy, zw) ...
+uniform vec2 u_pinT;                // ... and offset, applied to halo space (vts.ts)
 uniform vec4 u_view;                // clip scale.xy, centre.xy
 uniform float u_px;                 // world units per pixel
 
@@ -81,5 +83,6 @@ void main() {
   v_glow = a_misc.x;
   v_join = a_misc.z;
   v_u = u;
-  gl_Position = vec4((P - u_view.zw) * u_view.xy, 0.0, 1.0);
+  vec2 Pp = vec2(u_pin.x * P.x + u_pin.z * P.y, u_pin.y * P.x + u_pin.w * P.y) + u_pinT;
+  gl_Position = vec4((Pp - u_view.zw) * u_view.xy, 0.0, 1.0);
 }

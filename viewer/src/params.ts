@@ -597,6 +597,26 @@ export const defaults = {
     renderScale: 1,
   },
   /** Voice detection in Sprout.exe (kept there, so every viewer and OBS use the same). */
+  /** Follow the avatar in VTube Studio (vts.ts): the whole picture moves, turns and grows with it. */
+  vts: {
+    /** Connect to VTube Studio and follow the pin. */
+    enabled: false,
+    /** How far the picture moves with the avatar (1 = as far; other values make up for a
+     *  VTube Studio source that is scaled or cropped in OBS). */
+    move: 1,
+    /** How far it turns with the avatar (negative = the other way). */
+    rotate: 1,
+    /** How much it grows and shrinks with the avatar (point pins only). */
+    size: 1,
+    /** Seconds the picture takes to catch up (0 = at once). */
+    smooth: 0.03,
+    /** VTube Studio's plugin API port. */
+    port: 8001,
+    /** The permission VTube Studio gave (hidden row). */
+    token: '',
+    /** What the picture is pinned to, and where the avatar was when it fitted (hidden row; vts.ts). */
+    pin: '',
+  },
   detect: {
     /** Seconds of one continuous note before vibrato can be read. */
     vibratoMinNote: 0.45,

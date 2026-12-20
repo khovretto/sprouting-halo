@@ -3,6 +3,16 @@
 Sprout.exe and the Sprout Tap plugin share a protocol version (the "bus"). When it changes,
 update both together.
 
+## Unreleased
+
+Viewer only (same bus, v5).
+
+- **Follow the avatar (VTube Studio):** Setup → Follow the avatar pins the whole picture to a
+  point on your model, picked with a click in VTube Studio, through its plugin API. The halo and
+  the trees move, tilt and grow with it. "Follow the whole model" is the fallback for a VTube
+  Studio that cannot track a point. The permission and the pin sync to the OBS source.
+  `tools/fake_vts.mjs` stands in for VTube Studio when testing.
+
 ## 0.2.0 (bus v5)
 
 Viewer only: Sprout.exe and the Sprout Tap plugin are unchanged (same bus, v5), so the plugin from
