@@ -14,6 +14,7 @@ import { buildThemeEditor } from './theme-editor';
 import { Ink, InkWave, inkAt, inkPt, MixWay, newInk, ringS, setInk, waveAt } from './colour';
 import { LABELS } from './panel-layout';
 import { pinDrag, pinMatrix, PinFollower, VtsLink } from './vts';
+import { ruSections } from './ru';
 import { clearAvatarImage, loadAvatarImage, pickAvatarImage } from './avatar-image';
 import { LayerMotion, Wind } from './motion';
 import { CommitAnimation, CommitHooks, CommitTarget, HaloSnapshot } from './growth/commit';
@@ -114,6 +115,13 @@ interface LiveHalo {
   look: { theme: Theme; density: number; colour: string; ink?: string };
   f?: LayerFeatures;
   motion: LayerMotion;
+  /** The second halo (halo2) of this live halo: simulated and drawn in its own settings (withRu). */
+  ruOf?: LiveHalo;
+  /** How much of it shows (halo2.inner, for the one inside), and the second halo's own tilt (deg). */
+  show?: number;
+  turn?: number;
+  /** Its growing points as its vine was started with (origins, start angle, both ways). */
+  lay?: string;
   /** A Look preset sweeping round it: ahead of the wave the older look (its settings, appearance
    *  and, if the new look grows from other origins, its older vine), behind it the new one. */
   wave?: {
@@ -233,6 +241,8 @@ function start() {
   let plantSeed = 1;
   let haloSeed = 1;
   let halos: LiveHalo[] = [];
+  /** The second halos, one beside each live halo (ruOf), while halo2.mode is not off. */
+  let ruHalos: LiveHalo[] = [];
   let endingHalos: LiveHalo[] = [];
   let commits: CommitAnimation[] = [];
   const wind = new Wind();
@@ -274,6 +284,7 @@ function start() {
     fake.reset(params.fake.seed + salt); // a new restart: new trees and a new song
     harmony.clear();
     halos = [];
+    ruHalos = [];
     endingHalos = [];
     commits = [];
     slots = [];
@@ -374,16 +385,34 @@ function start() {
     setPin: (v) => setVts('pin', v),
   });
   const follower = new PinFollower();
-  /** The second halo (halo2): 0 = the live halo is at its own place, 1 = at the second, between =
-   *  fading out at one while lighting up at the other. */
+  /** The second halo (halo2): 0 = the first halo is the outside one, 1 = the second; between =
+   *  they are changing places. */
   let halo2Mix = 0;
-  /** Where a halo is at the second place. */
-  const secondPlace = (cx: number, cy: number, R: number) => {
-    const q = params.halo2;
-    return { cx: cx + q.x, cy: cy + q.y, R: R * Math.max(0.05, q.size) };
-  };
-  /** The halo's place as it mostly shows now (for what starts from it: the planting). */
-  const haloPlace = (h: { cx: number; cy: number; R: number }) => (halo2Mix > 0.5 ? secondPlace(h.cx, h.cy, h.R) : h);
+  // (the second halos themselves: ruHalos, next to halos)
+  /** The second halo's own settings (ru.ts), swapped in while it is simulated and drawn: for every
+   *  section with an override, a copy of the section with the overrides on top (refreshed every
+   *  frame, so the shared values under them stay current). */
+  const ruCopies = new Map<string, Record<string, unknown>>();
+  let ruDepth = 0;
+  function withRu<T>(run: () => T): T {
+    const secs = ruSections(params);
+    if (!secs.size || ruDepth) return run();
+    const p = params as unknown as Record<string, Record<string, unknown>>, saved: Record<string, Record<string, unknown>> = {};
+    for (const [s, ov] of secs) {
+      let c = ruCopies.get(s);
+      if (!c) ruCopies.set(s, (c = {}));
+      Object.assign(c, p[s], ov);
+      saved[s] = p[s];
+      p[s] = c;
+    }
+    ruDepth++;
+    try {
+      return run();
+    } finally {
+      ruDepth--;
+      for (const s of Object.keys(saved)) p[s] = saved[s];
+    }
+  }
   let vtsAt = performance.now();
   function vtsStep() {
     // Real time, not the simulation's (which is capped after a stall): speeds must come out true.
@@ -396,7 +425,7 @@ function start() {
     vts.update(follow || byParam, v.port);
     status.vts = follow || byParam ? vts.status(v.port) : '';
     follower.update(dt, follow ? vts.pin : null, vts.pose, v.smooth);
-    // The second halo: lit while the parameter says so (not known = the first).
+    // The second halo is the outside one while the parameter says so (not known = the first is).
     const pv = vts.paramValue;
     const second = q.mode === 'second' || (byParam && pv !== null && (q.when === 'above' ? pv > q.threshold : pv < q.threshold));
     const step = q.fade > 1e-3 ? dt / q.fade : 1;
@@ -1134,7 +1163,7 @@ function start() {
     if (h.vine.gone.size) for (let i = 0; i < n; i++) if (h.vine.gone.has(ids[i])) decoAlpha[i] = 0;
     return {
       sk, vis: h.vine.vis.slice(0, n), alpha, decoAlpha, ids,
-      ...haloPlace(h), theme: h.look.theme, density: h.look.density, colour: tinted(hexToRgb(h.look.colour)),
+      cx: h.cx, cy: h.cy, R: h.R, theme: h.look.theme, density: h.look.density, colour: tinted(hexToRgb(h.look.colour)),
       seed: h.vine.seed, lead: h.vine.leadTip(),
       sizeMul: Math.pow(clamp(h.R / Math.max(0.05, params.halo.openRadius), 0.25, 1), 0.7),
       idle: 1 - smooth(clamp(h.open)),
@@ -1317,6 +1346,15 @@ function start() {
     let started = 0;
     for (const h of halos) if (!nextHalos.includes(h)) {
       if (params.commit.enabled && ids.includes(h.id) && !slots.some((s) => s.id === h.id) && commits.length < 4) {
+        // With a second halo, the outside one (the one that sang) is planted; the other fades.
+        const ru = halo2Mix > 0.5 ? ruHalos.find((x) => x.ruOf === h) : undefined;
+        if (ru) {
+          commits.push(new CommitAnimation(h.id, withRu(() => snapshotOf(ru)), t + 0.09 * started++, params));
+          ruHalos = ruHalos.filter((x) => x !== ru);
+          h.endT0 = t;
+          endingHalos.push(h);
+          continue;
+        }
         commits.push(new CommitAnimation(h.id, snapshotOf(h), t + 0.09 * started++, params));
         // What the planting does not take along finishes where the halo was: the older look still
         // ahead of a look change (it fades), and the leaves still falling.
@@ -1342,10 +1380,19 @@ function start() {
     // A new resting halo would sit exactly where the departing ring winds up: let it wait.
     if (started) for (const h of nextHalos) if (!halos.includes(h)) h.spawnT0 = t + 1.7 * Math.max(0.3, params.commit.duration);
     halos = nextHalos;
+    // The second halos: one beside each live halo. One whose halo went (or halo2 switched off) fades.
+    const wantRu = params.halo2.mode !== 'off' && !themesPage;
+    const nextRu = wantRu ? halos.map((h) => ruHalos.find((x) => x.ruOf === h) ?? withRu(() => ({ ...newHalo(h.id + ':ru'), ruOf: h }))) : [];
+    for (const x of ruHalos) if (!nextRu.includes(x)) {
+      x.endT0 = t;
+      endingHalos.push(x);
+    }
+    ruHalos = nextRu;
 
-    const hp = params.halo;
-    halos.forEach((h, k) => {
-      const f = lives.length ? lives[k] : undefined;
+    /** slot: its ring, counted inward from the outside one (several live tracks, and the second
+     *  halos, nest); a halo changing places is between two. */
+    const updateHalo = (h: LiveHalo, k: number, f: LayerFeatures | undefined, slot: number) => {
+      const hp = params.halo;
       h.f = f;
       h.drive.update(f, dt, params);
       h.drive.harmony = f ? harmony.amount(f.id) : 0;
@@ -1366,10 +1413,48 @@ function start() {
       if (!recording) h.open *= Math.exp(-dt / Math.max(0.05, params.response.release));
       else if (h.drive.voice) h.open = Math.min(1, h.open + (dt / Math.max(0.05, params.growth.secondsToFull * 0.5)) * (0.4 + h.drive.level));
       const o = smooth(clamp(h.open));
-      const nest = Math.max(0.2, 1 - k * hp.ringSpacing); // later live tracks nest inside
+      const nest = Math.max(0.2, 1 - slot * hp.ringSpacing); // later live tracks nest inside
       h.cy = lerp(hp.restY, hp.openY, o);
       h.cx = lerp(hp.restX, 0, o);
       h.R = lerp(hp.restRadius, hp.openRadius, o) * nest;
+    };
+    const m2 = smooth(halo2Mix), q2 = params.halo2;
+    halos.forEach((h, k) => {
+      const f = lives.length ? lives[k] : undefined;
+      const ru = ruHalos.find((x) => x.ruOf === h);
+      if (!ru) {
+        h.show = undefined;
+        updateHalo(h, k, f, k);
+        return;
+      }
+      // Two halos for this track: the outside one hears the voice, the inside one hears silence.
+      // They open and close together, and change places as halo2Mix goes from 0 to 1.
+      const quiet = f && { ...f, level: 0, onset: false, pitch: 0, vibrato: 0 };
+      const ruOut = halo2Mix > 0.5;
+      ru.id = h.id + ':ru';
+      const open = Math.max(h.open, ru.open);
+      h.open = ru.open = open;
+      updateHalo(h, k, ruOut ? quiet : f, 2 * k + m2);
+      withRu(() => {
+        // Other growing points for the second halo: its vine starts again from them.
+        const lay = [params.halo.origins, params.halo.startAngle, params.halo.bothWays].join('|');
+        if (ru.lay !== undefined && ru.lay !== lay) {
+          const old = ru.vine;
+          haloSeed += 1000;
+          ru.vine = new HaloVine(haloSeed, params);
+          ru.vine.shed = old.shed; // its falling leaves fall on
+        }
+        ru.lay = lay;
+        updateHalo(ru, k, ruOut ? f : quiet, 2 * k + 1 - m2);
+      });
+      h.open = ru.open = Math.max(h.open, ru.open);
+      ru.cx += q2.x;
+      ru.cy += q2.y;
+      ru.R *= Math.max(0.05, q2.size);
+      ru.turn = q2.tilt;
+      const inner = clamp(q2.inner);
+      h.show = lerp(1, inner, m2);
+      ru.show = lerp(inner, 1, m2);
     });
     // (kept while its last falling leaves are still falling)
     endingHalos = endingHalos.filter((h) => t - (h.endT0 ?? t) < (h.endSeconds ?? params.transitions.liveEndSeconds)
@@ -1799,29 +1884,14 @@ function start() {
           return trail.at((travel * d) / Math.PI);
         };
       }
-      const L0 = layer, f0 = front.count, d0 = frontDeco.count;
+      const L0 = layer;
       try {
         drawHaloBody(h, fade);
       } finally {
         glowAlong = null;
       }
-      // The second halo (halo2): the same drawing at the second place. While one fades into the
-      // other it is there twice, each at its share of the opacity.
-      const m = smooth(halo2Mix);
-      if (m <= 0 || layer !== L0 + 1) return;
-      const hp = params.halo, q = params.halo2;
-      const idle = 1 - smooth(clamp(h.open));
-      const spawn = Math.max(0.001, easeOutBack(clamp((t - h.spawnT0) / Math.max(0.05, hp.spawnSeconds))));
-      const at = secondPlace(h.cx, h.cy, h.R * spawn);
-      const to = m >= 1 ? L0 : layer;
-      if (to >= MAX_LAYERS) return;
-      layerU.set(to, at.cx, at.cy, Math.PI / 2 + (hp.tilt * idle + q.tilt) * deg, at.R, h.motion, 1 - clamp(hp.squish, 0, 0.95) * idle);
-      if (to === L0) return;
-      layerU.opacity(L0, 1 - m);
-      layerU.opacity(to, m);
-      front.copyLayer(L0, to, f0);
-      frontDeco.copyLayer(L0, to, d0);
-      layer++;
+      // With a second halo: the one inside shows only in part (halo2.inner).
+      if (h.show !== undefined && layer === L0 + 1) layerU.opacity(L0, h.show);
     };
     const drawHaloBody = (h: LiveHalo, fade: number) => {
       if (layer >= MAX_LAYERS) return;
@@ -1830,7 +1900,7 @@ function start() {
       const R = h.R * spawn;
       // Squish and tilt are for the small resting halo only; the recording halo opens round.
       const idle = 1 - smooth(clamp(h.open));
-      layerU.set(layer, h.cx, h.cy, Math.PI / 2 + hp.tilt * deg * idle, R, h.motion, 1 - clamp(hp.squish, 0, 0.95) * idle);
+      layerU.set(layer, h.cx, h.cy, Math.PI / 2 + (hp.tilt * idle + (h.turn ?? 0)) * deg, R, h.motion, 1 - clamp(hp.squish, 0, 0.95) * idle);
       const wave = h.wave;
       const v = h.vine;
       let style: DecoStyle | undefined;
@@ -1945,7 +2015,15 @@ function start() {
         { mask, ring: lg.ring, track: lg.track, shed, whole: fade, now: t });
       return style;
     };
-    halos.forEach((h) => drawHalo(h, 1));
+    // (the inside halo first, so the outside one is on top where they cross)
+    const drawPair = (h: LiveHalo) => {
+      const ru = ruHalos.find((x) => x.ruOf === h);
+      const drawRu = () => ru && withRu(() => drawHalo(ru, 1));
+      if (halo2Mix > 0.5) drawHalo(h, 1);
+      drawRu();
+      if (halo2Mix <= 0.5) drawHalo(h, 1);
+    };
+    halos.forEach(drawPair);
     // Planting: the strand is drawn in its take's layer.
     for (const c of commits) {
       const s = slots.find((x) => x.id === c.slotId);
@@ -1954,7 +2032,8 @@ function start() {
     }
     endingHalos.forEach((h) => {
       const fade = 1 - smooth(clamp((t - (h.endT0 ?? t)) / Math.max(0.05, h.endSeconds ?? params.transitions.liveEndSeconds)));
-      drawHalo(h, fade);
+      if (h.ruOf) withRu(() => drawHalo(h, fade));
+      else drawHalo(h, fade);
     });
 
     // Render.
@@ -2034,7 +2113,7 @@ function start() {
   /** Someone sings, or something is being planted, pruned or faded out: draw at the full rate. */
   function sceneActive() {
     if (commits.length || dying.length || endingHalos.length || follower.moving || (halo2Mix > 0 && halo2Mix < 1)) return true;
-    for (const h of halos) if (h.drive.voice || h.drive.energy > 0.03 || h.drive.flash > 0.03) return true;
+    for (const h of [...halos, ...ruHalos]) if (h.drive.voice || h.drive.energy > 0.03 || h.drive.flash > 0.03) return true;
     for (const s of slots) if (s.drive.voice || s.drive.energy > 0.03 || s.drive.flash > 0.03) return true;
     return false;
   }
@@ -2107,6 +2186,7 @@ function start() {
     action: (name: string) => runAction(name, true),
     slots: () => slots,
     halos: () => halos,
+    ruHalos: () => ruHalos,
     commits: () => commits,
     view: () => lastView,
     /** Following the avatar: the link's state, the latest pose and the eased offset. */

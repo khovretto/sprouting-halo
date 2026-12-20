@@ -12,9 +12,11 @@ Viewer only (same bus, v5).
   the trees move, tilt and grow with it. "Follow the whole model" is the fallback for a VTube
   Studio that cannot track a point. The permission and the pin sync to the OBS source.
   `tools/fake_vts.mjs` stands in for VTube Studio when testing.
-- **Second halo:** Setup → Second halo gives the live halo a second place; a parameter in VTube
-  Studio (an input parameter or one of the model's Live2D parameters) decides which one is lit,
-  with a crossfade.
+- **Second halo (Ru):** Setup → Second halo adds a second live halo inside the first, with its
+  own look and reaction: switch on the Ru chip next to Advanced and what you change under Look
+  and Reaction is for the second halo only (the settings a live halo uses are outlined green).
+  A parameter in VTube Studio (an input parameter or one of the model's Live2D parameters) makes
+  the two change places; the outside one is lit and answers the voice.
 - **Physics, step one:** while following, the branches and the halo vine trail behind the
   avatar's movement and swing back when it stops (Setup → Follow the avatar: branches trail
   behind, trail when tilting).

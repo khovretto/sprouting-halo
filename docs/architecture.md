@@ -144,10 +144,18 @@ OBS page through the normal settings sync.
 - **The second halo** (`halo2.*`). The link reads one parameter ten times a second (there is no
   event for parameter values): `ParameterValueRequest` by name, and if VTube Studio does not know
   it as an input parameter, `Live2DParameterListRequest` and the entry of that name. Above or
-  below `halo2.threshold` moves `halo2Mix` (main.ts) between 0 and 1 over `halo2.fade`. The halo
-  is drawn once; at 1 its layer is placed at the second place, and in between its instances are
-  copied into a second layer there (`Instances.copyLayer`), the two layers sharing the opacity
-  (`LayerUniforms.opacity`, `u_org[].z`, multiplied into the alpha in both vertex shaders).
+  below `halo2.threshold` moves `halo2Mix` (main.ts) between 0 and 1 over `halo2.fade`.
+  Every live halo has a second one beside it (`ruHalos`, `ruOf`): its own vine, drive and
+  springs. The two sit on neighbouring rings (`halo.ringSpacing`) and change rings as
+  `halo2Mix` moves; the outside one gets the track's features, the inside one the same with the
+  voice silenced, and only part of its opacity (`halo2.inner`; `LayerUniforms.opacity`,
+  `u_org[].z`, multiplied into the alpha in both vertex shaders).
+- **The second halo's own settings** (`viewer/src/ru.ts`): overrides `{ "section.key": value }`
+  kept as JSON in the hidden setting `halo2.look`. `withRu` (main.ts) swaps a copy of every
+  overridden section into `params` while the second halo is updated and drawn, so all the code
+  it runs through reads its values. In the panel, every Look and Reaction row is bound to an
+  accessor that reads and writes the override while the Ru chip is on (ui.ts, `addRow`);
+  `isHaloKey` says which rows a live halo uses (outlined green).
 
 `tools/fake_vts.mjs` answers the same messages with a moving made-up model, an input parameter
 (`HaloSwitch`) and a Live2D parameter (`ParamForm`) that flip between 0 and 1.

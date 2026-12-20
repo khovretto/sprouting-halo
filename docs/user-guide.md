@@ -160,25 +160,36 @@ not the head as it moves with your face. Use it when the status says that this V
 cannot pin to a point: pinning to a point needs a VTube Studio with ArtMesh tracking in its
 plugin API (in the beta version first). Zooming the model is not followed in this mode.
 
-### A second halo, switched by a VTube Studio parameter
+### A second halo with its own look (Ru)
 
-**Setup → Second halo** gives the live halo a second place. A parameter in VTube Studio decides
-which one is lit: the halo fades out at the first place and lights up at the second, and back.
-Use it for a model with two forms, a toggle, an outfit or a prop.
+**Setup → Second halo** adds a second live halo inside the first, concentric with it. It has its
+own look and reaction. A parameter in VTube Studio makes the two change places: the one outside
+is lit and answers your voice, the one inside rests.
 
-1. Set **second halo** to **Always the second** and fit it: sideways and up from the first, size
-   and tilt.
-2. Set it to **As the parameter says** and type the parameter's name, exactly as VTube Studio
-   shows it. It can be an input parameter (the tracking ones such as `MouthOpen`, or one another
-   plugin added) or one of your model's Live2D parameters by its ID. A toggle or an expression of
-   the model usually moves one of those.
-3. Choose **lit while it is** above or below a value (0.5 for a toggle that goes from 0 to 1) and
-   the fade time.
+1. Set **second halo** to **Second outside**, so you see it in full while you work on it.
+2. Switch on the **Ru** chip in the panel's title bar, next to Advanced. While it is on,
+   everything you change under **Look** and **Reaction** is for the second halo only, and the
+   rows show its values. The settings a live halo uses are outlined in green; the others shape
+   the take trees or the whole picture and change nothing for it. A row the second halo has its
+   own value for gets the blue bar, and its ↺ gives it the first halo's value again. Presets and
+   the combined sliders are for the first halo and rest while Ru is on.
+3. Switch Ru off, set **second halo** to **As the parameter says** and type the parameter's
+   name, exactly as VTube Studio shows it. It can be an input parameter (the tracking ones such
+   as `MouthOpen`, or one another plugin added) or one of your model's Live2D parameters by its
+   ID. A toggle or an expression of the model usually moves one of those.
+4. Choose **outside while it is** above or below a value (0.5 for a toggle that goes from 0 to
+   1). At 1 the second halo is the outside one; at 0 the first is.
 
-The "avatar" line in the panel's head shows the value being read, or "not found". The trees stay
-where they are; only the halo changes place. A take planted while the second halo is lit starts
-from there. This works without "follow the avatar", but needs the same permission from VTube
-Studio.
+| Setting | What it does |
+| --- | --- |
+| change places in | Seconds the swap takes: one halo grows to the outside ring as the other shrinks to the inside one. |
+| inside halo shows | How much of the inside halo shows. 0 = only the outside one is there; 1 = both in full. |
+| sideways / up / size / tilt (Advanced) | Move the second halo off the first's centre, resize or turn it. Left alone, the two are concentric. |
+
+How far inside the inner halo sits is "nested halo spacing" (Look → Live halo, Advanced). The
+"avatar" line in the panel's head shows the parameter's value, or "not found". The take that is
+planted is the outside halo. Reading the parameter works without "follow the avatar", but needs
+the same permission from VTube Studio.
 
 The permission and the pin are saved with the other settings and reach the OBS source through
 Sprout.exe, so pin from the browser, not inside OBS. While the picture follows the avatar it is

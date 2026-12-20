@@ -622,26 +622,32 @@ export const defaults = {
     /** What the picture is pinned to, and where the avatar was when it fitted (hidden row; vts.ts). */
     pin: '',
   },
-  /** A second place for the live halo: it lights up there instead, as a parameter in VTube Studio
-   *  says (a toggle or an expression of the model, a tracking value, a parameter another plugin
-   *  sets). The halo fades out at the first place while it fades in at the second. */
+  /** A second live halo with its own look and reaction (ru.ts; edited with the Ru chip of the
+   *  panel). It sits inside the first, concentric. A parameter in VTube Studio (a toggle or an
+   *  expression of the model, a tracking value, a parameter another plugin sets) makes the two
+   *  change places: the one outside is the one that is lit and answers the voice. */
   halo2: {
-    /** off: never. parameter: as the VTube Studio parameter says. second: always (to fit it). */
-    mode: 'off' as 'off' | 'parameter' | 'second',
+    /** off: no second halo. parameter: the VTube Studio parameter says which one is outside.
+     *  first / second: that one is outside, always. */
+    mode: 'off' as 'off' | 'parameter' | 'first' | 'second',
     /** The parameter's name as VTube Studio shows it: an input parameter (FaceAngleX, MouthOpen,
      *  one a plugin added) or one of the model's Live2D parameters (its ID, e.g. ParamCheek). */
     param: '',
-    /** The second halo is lit while the parameter is above / below the value. */
+    /** The second halo is the outside one while the parameter is above / below the value. */
     when: 'above' as 'above' | 'below',
     threshold: 0.5,
-    /** Seconds one fades out and the other in. */
-    fade: 0.4,
-    /** Where the second halo is, from the first (right and up, in the units of halo.restX), and
-     *  its size (times the first's) and tilt (degrees). */
-    x: 0.8,
+    /** Seconds the two take to change places. */
+    fade: 0.6,
+    /** How much of the inside halo shows (0 = only the outside one is there, 1 = both in full). */
+    inner: 0.45,
+    /** The second halo moved off the first's centre (right and up, in the units of halo.restX),
+     *  its size (times its place's) and tilt (degrees). 0, 0, 1, 0 = concentric. */
+    x: 0,
     y: 0,
     size: 1,
     tilt: 0,
+    /** The second halo's own settings: { "section.key": value } as JSON (hidden row; ru.ts). */
+    look: '',
   },
   detect: {
     /** Seconds of one continuous note before vibrato can be read. */

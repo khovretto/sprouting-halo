@@ -15,6 +15,7 @@ import { installSelectMenus } from './select-menu';
 import { GradientEditor } from './gradient-editor';
 import { allThemes } from './themes';
 import { migrateGrowth, setPath } from './presets';
+import { isHaloKey, ruGet, ruHas, ruSet } from './ru';
 import {
   applyPreset, BUILTINS, diffOf, getPath, isDirty, Kind, KIND_TITLES, kindOf, KINDS, loadStore, PATHS, presetValue, Preset,
   PresetStore, same, saveStore, slug, STORE_KEY, Values,
@@ -91,10 +92,11 @@ const RANGES: Record<string, Spec> = {
   'vts.size': { min: 0, max: 2 },
   'vts.smooth': { min: 0, max: 0.5 },
   'vts.sway': { min: 0, max: 3 },
-  'halo2.mode': { options: { Off: 'off', 'As the parameter says': 'parameter', 'Always the second': 'second' } },
+  'halo2.mode': { options: { Off: 'off', 'As the parameter says': 'parameter', 'First outside': 'first', 'Second outside': 'second' } },
   'halo2.when': { options: { Above: 'above', Below: 'below' } },
   'halo2.threshold': { min: -1, max: 1 },
   'halo2.fade': { min: 0, max: 3 },
+  'halo2.inner': { min: 0, max: 1 },
   'halo2.x': { min: -3, max: 3 },
   'halo2.y': { min: -3, max: 3 },
   'halo2.size': { min: 0.2, max: 3 },
@@ -553,6 +555,10 @@ const CSS = `
 .sprout-panel .sprout-chip:hover { color: var(--text); background: rgba(255,255,255,0.07); }
 .sprout-panel .sprout-chip.on { color: var(--accent); border-color: rgba(143,208,255,0.45); background: var(--accent-soft); }
 .sprout-panel .sprout-chip.sprout-round { width: 22px; padding: 0; }
+.sprout-panel .sprout-chip-ru.on { color: #6ee7a0; border-color: rgba(74,222,128,0.6); background: rgba(74,222,128,0.14); }
+.sprout-panel.sprout-ru-on .sprout-halo-key { outline: 1px solid rgba(74,222,128,0.75); outline-offset: -2px; border-radius: 4px; }
+.sprout-panel.sprout-ru-on .sprout-preset[data-kind="visual"], .sprout-panel.sprout-ru-on .sprout-preset[data-kind="reactivity"],
+.sprout-panel.sprout-ru-on .sprout-macro { opacity: 0.35; pointer-events: none; }
 
 /* Status */
 .sprout-panel .sprout-status { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 6px 8px; border-radius: 6px;
@@ -771,6 +777,24 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
     savePanelState();
     syncAdv();
   });
+  // Ru: while on, what is changed under Look and Reaction is for the second halo only (ru.ts).
+  let ruOn = !!panelState.ru;
+  const ruBtn = button(titleBar, 'Ru', 'The second halo (Setup, Second halo). While this is on, everything you change under Look and Reaction is for the second halo only, and the rows show its values. The settings a live halo uses are outlined in green; the others shape the take trees or the whole picture and change nothing for it. A changed row has a blue bar; its ↺ gives it the first halo\'s value again. Presets and the combined sliders are for the first halo: they rest while this is on.', 'sprout-chip sprout-chip-ru');
+  const syncRu = () => {
+    ruBtn.classList.toggle('on', ruOn);
+    container.classList.toggle('sprout-ru-on', ruOn);
+  };
+  ruBtn.addEventListener('click', () => {
+    ruOn = !ruOn;
+    panelState.ru = ruOn;
+    savePanelState();
+    syncRu();
+    // Every Look and Reaction row now shows the other halo's value: not a change to report.
+    quietUntil = performance.now() + 60;
+    pane.refresh();
+    updateMarks();
+  });
+  syncRu();
   const foldAllBtn = button(titleBar, 'Fold all', '', 'sprout-chip');
   button(titleBar, '?', 'Show every keyboard shortcut.\nKey: /', 'sprout-chip sprout-round').addEventListener('click', () => toggleSheet());
   const foldBtn = button(titleBar, '–', '', 'sprout-chip sprout-round');
@@ -1072,6 +1096,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
   for (const k of KINDS) {
     const what = KIND_TITLES[k].toLowerCase();
     const card = el('div', 'sprout-preset');
+    card.dataset.kind = k;
     const cap = el('div', 'sprout-preset-cap');
     const capName = el('span', '', KIND_CAPTION[k]);
     tip(capName, FOLDER_HINTS.preset);
@@ -1196,7 +1221,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
   }
 
   // ---- Parameter folders ----
-  type Row = { path: string; binding: Binding; button: HTMLButtonElement; spec?: Spec };
+  type Row = { path: string; binding: Binding; button: HTMLButtonElement; spec?: Spec; routed: boolean };
   const rows: Row[] = [];
   /** Before a refresh, every slider stretches to hold its value (tweakpane would clamp it). */
   const fitRanges = (only?: Row) => {
@@ -1231,10 +1256,19 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
   let themeRowAt: number | undefined;
   const editors: { obj: Record<string, unknown>; key: string; ed: GradientEditor; binding: Binding }[] = [];
   let gradTimer = 0;
-  const addRow = (folder: Folder, path: string, groups: Row[][]) => {
+  /** routed: a Look or Reaction row. With the Ru chip on it shows and sets the second halo's value. */
+  const addRow = (folder: Folder, path: string, groups: Row[][], routed = true) => {
     const [section, key] = path.split('.');
-    const obj = (p as unknown as Record<string, Record<string, unknown>>)[section];
-    if (!obj || !(key in obj)) return;
+    const real = (p as unknown as Record<string, Record<string, unknown>>)[section];
+    if (!real || !(key in real)) return;
+    const obj: Record<string, unknown> = !routed ? real : Object.defineProperty({}, key, {
+      enumerable: true,
+      get: () => (ruOn ? ruGet(p, path) : real[key]),
+      set: (v: unknown) => {
+        if (ruOn) ruSet(p, path, v);
+        else real[key] = v;
+      },
+    });
     const v = obj[key];
     const opts: Record<string, unknown> = { label: LABELS[path] ?? key, ...(RANGES[path] ?? {}) };
     const isGradient = !!opts.gradient;
@@ -1257,10 +1291,12 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
     const binding = folder.addBinding(obj, key, opts) as unknown as Binding;
     if (spec) allowTypedBeyond(binding, path, spec);
     tip(binding.element, TIPS[path] ?? HINTS[path]);
+    if (routed && isHaloKey(path)) binding.element.classList.add('sprout-halo-key');
     const revert = el('button', 'sprout-rv', '↺');
     revert.addEventListener('click', (e) => {
       e.stopPropagation();
-      const to = e.shiftKey ? getPath(defaults, path) : baseline(path);
+      // (Ru: back to the first halo's value, which drops the second halo's own)
+      const to = ruOn && routed ? real[key] : e.shiftKey ? getPath(defaults, path) : baseline(path);
       obj[key] = structuredClone(to);
       if (spec && typeof to === 'number') stretch(binding, spec, to);
       binding.refresh();
@@ -1287,7 +1323,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
       binding.element.appendChild(ed.el);
       editors.push({ obj, key, ed, binding });
     }
-    const row = { path, binding, button: revert, spec };
+    const row = { path, binding, button: revert, spec, routed };
     rows.push(row);
     for (const g of groups) g.push(row);
   };
@@ -1313,7 +1349,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
     const fRows: Row[] = [];
     folderRows.push({ folder, rows: fRows });
     const place = (path: string, folders: Folder[], groups: Row[][], where: string) => {
-      addRow(folders[folders.length - 1], path, groups);
+      addRow(folders[folders.length - 1], path, groups, spec.tab !== 'setup');
       pathFolders.set(path, folders);
       pathTab.set(path, spec.tab);
       pathTrail.set(path, where);
@@ -1335,8 +1371,13 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
         for (const mv of MOVEMENTS) {
           button(bar, mv.label, mv.tip).addEventListener('click', () => {
             const role = (p as unknown as Record<string, Record<string, unknown>>)[sub.id];
-            role.source = 'gradient';
-            Object.assign(role, mv.values);
+            if (ruOn) {
+              ruSet(p, `${sub.id}.source`, 'gradient');
+              for (const [k, v] of Object.entries(mv.values)) ruSet(p, `${sub.id}.${k}`, v);
+            } else {
+              role.source = 'gradient';
+              Object.assign(role, mv.values);
+            }
             quietUntil = performance.now() + 60;
             pane.refresh();
             updateMarks();
@@ -1451,6 +1492,13 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
       e.ed.setTake(p.colours.take1);
     }
     for (const r of rows) {
+      if (ruOn && r.routed) {
+        // Ru: a row is changed when the second halo has its own value for it.
+        const own = ruHas(p, r.path);
+        r.binding.element.classList.toggle('sprout-mod', own);
+        if (own) tip(r.button, 'Back to the first halo\'s value.');
+        continue;
+      }
       const mod = !same(getPath(p, r.path), baseline(r.path));
       r.binding.element.classList.toggle('sprout-mod', mod);
       if (mod) {
@@ -1479,7 +1527,7 @@ Shift-click: factory default ${fmt(d)}`));
     hide('glow.tint', false);
     // Second halo: the parameter rows only when a parameter decides; the rest only when it is on.
     for (const k of ['param', 'when', 'threshold']) hide('halo2.' + k, p.halo2.mode !== 'parameter');
-    for (const k of ['fade', 'x', 'y', 'size', 'tilt']) hide('halo2.' + k, p.halo2.mode === 'off');
+    for (const k of ['fade', 'inner', 'x', 'y', 'size', 'tilt']) hide('halo2.' + k, p.halo2.mode === 'off');
     // Look palette: its list and pick only when the look brings its own colours.
     const pal = p.palette.from === 'list';
     hide('palette.list', !pal);

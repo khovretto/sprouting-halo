@@ -32,18 +32,6 @@ export class Instances {
     return this.count++ * FLOATS_PER_INSTANCE;
   }
 
-  /** Every instance of layer `from` added since `start` (an earlier `count`), again in layer `to`:
-   *  the same drawing at another place (LayerUniforms.set) and opacity. */
-  copyLayer(from: number, to: number, start: number) {
-    const end = this.count, F = FLOATS_PER_INSTANCE;
-    for (let i = start; i < end; i++) {
-      if (this.data[i * F + 13] !== from) continue;
-      const o = this.slot(); // (may replace this.data)
-      this.data.copyWithin(o, i * F, i * F + F);
-      this.data[o + 13] = to;
-    }
-  }
-
   /** A tapered segment A→B (local coords), radii, flex at both ends, colour, glow, layer. */
   stroke(
     ax: number, ay: number, bx: number, by: number,
