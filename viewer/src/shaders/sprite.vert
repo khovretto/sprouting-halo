@@ -113,7 +113,7 @@ void main() {
 
   v_uv = uv;
   v_shape = a_shape.x;
-  v_col = a_col;
+  v_col = vec4(a_col.rgb, a_col.a * u_org[layer].z);
   v_glow = a_misc.x;
   v_uvPerPx = u_px / size;
   v_seed = a_shape.w;

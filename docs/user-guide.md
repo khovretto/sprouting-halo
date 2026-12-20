@@ -160,6 +160,26 @@ not the head as it moves with your face. Use it when the status says that this V
 cannot pin to a point: pinning to a point needs a VTube Studio with ArtMesh tracking in its
 plugin API (in the beta version first). Zooming the model is not followed in this mode.
 
+### A second halo, switched by a VTube Studio parameter
+
+**Setup → Second halo** gives the live halo a second place. A parameter in VTube Studio decides
+which one is lit: the halo fades out at the first place and lights up at the second, and back.
+Use it for a model with two forms, a toggle, an outfit or a prop.
+
+1. Set **second halo** to **Always the second** and fit it: sideways and up from the first, size
+   and tilt.
+2. Set it to **As the parameter says** and type the parameter's name, exactly as VTube Studio
+   shows it. It can be an input parameter (the tracking ones such as `MouthOpen`, or one another
+   plugin added) or one of your model's Live2D parameters by its ID. A toggle or an expression of
+   the model usually moves one of those.
+3. Choose **lit while it is** above or below a value (0.5 for a toggle that goes from 0 to 1) and
+   the fade time.
+
+The "avatar" line in the panel's head shows the value being read, or "not found". The trees stay
+where they are; only the halo changes place. A take planted while the second halo is lit starts
+from there. This works without "follow the avatar", but needs the same permission from VTube
+Studio.
+
 The permission and the pin are saved with the other settings and reach the OBS source through
 Sprout.exe, so pin from the browser, not inside OBS. While the picture follows the avatar it is
 drawn at the full frame rate, also when nobody sings.
@@ -187,7 +207,7 @@ The panel has a fixed head and, under it, three tabs of folders that scroll.
 | --- | --- |
 | **Look** | Theme & leaves (with 3D leaves and Falling leaves), Colours, Tree shape (with Twist & rope), Live halo, Glow, Many takes. |
 | **Reaction** | Growing, Pauses & endings, Loudness, Note starts, Pitch / effort / softness, Held notes & vibrato, Harmony, Planting & removing takes. |
-| **Setup** | Fit to avatar, Follow the avatar, Connection & sync, Performance, Voice detection, Preview, Fake singer, Backup & reset. |
+| **Setup** | Fit to avatar, Follow the avatar, Second halo, Connection & sync, Performance, Voice detection, Preview, Fake singer, Backup & reset. |
 
 Each tab starts with its **preset card** (section 8) and its **combined sliders** (fullness on
 Look; liveliness and pace on Reaction, marked ◆), which move several settings at once.

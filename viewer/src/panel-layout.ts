@@ -56,6 +56,7 @@ export const FOLDER_HINTS: Record<string, string> = {
   // Setup
   fit: 'Fit the overlay to your avatar: framing, halo position and size, where the trees grow from, and the keep-out region behind your head and body.',
   vts: 'Pin the whole picture to your avatar in VTube Studio, so it moves, turns and grows with it. Needs VTube Studio running with "Start API (allow plugins)" switched on in its settings; it asks once whether to allow "Sprouting Halo". Fit the picture to your avatar first (Fit to avatar), then pin.',
+  halo2: 'A second place for the live halo. A parameter in VTube Studio decides which one is lit: the halo fades out at the first place and lights up at the second (and back). For a model with two forms, a toggle, an outfit or a prop. Set it to "Always the second" to fit it, then to "As the parameter says". Needs VTube Studio\'s plugin API, like Follow the avatar (it asks once to allow "Sprouting Halo").',
   connection: 'Where the voice data comes from (Sprout.exe or the fake singer) and whether panel changes are shared with other open viewers such as OBS.',
   perf: 'How often and how large the picture is drawn. Lower values leave more of the graphics card to OBS, VTube Studio and your browser. Shared with the OBS page. Hidden pages and OBS sources that are not shown draw nothing at all.',
   detect: 'How Sprout.exe recognises things in your voice. These live in Sprout.exe (saved next to it), so every viewer and OBS use the same values; a viewer that connects shows them. Needs Sprout.exe running: the fake singer always sings with clear vibrato.',
@@ -197,6 +198,10 @@ export const FOLDERS: FolderSpec[] = [
     id: 'vts', tab: 'setup', title: 'Follow the avatar', note: 'VTube Studio',
     keys: ['vts.enabled', 'vts.move', 'vts.rotate', 'vts.size', 'vts.smooth', 'vts.sway', 'vts.swayTurn'],
     advanced: ['vts.port'],
+  },
+  {
+    id: 'halo2', tab: 'setup', title: 'Second halo', note: 'switched by VTube Studio',
+    keys: ['halo2.mode', 'halo2.param', 'halo2.when', 'halo2.threshold', 'halo2.fade', 'halo2.x', 'halo2.y', 'halo2.size', 'halo2.tilt'],
   },
   {
     id: 'connection', tab: 'setup', title: 'Connection & sync',
@@ -379,7 +384,7 @@ export const RIG_KEYS = new Set([
 
 export function scopeOf(path: string): Scope {
   if (LOCAL_KEYS.has(path) || path.startsWith('fake.')) return 'local';
-  if (RIG_KEYS.has(path) || path.startsWith('avatar.') || path.startsWith('perf.') || path.startsWith('vts.')) return 'rig';
+  if (RIG_KEYS.has(path) || path.startsWith('avatar.') || path.startsWith('perf.') || path.startsWith('vts.') || path.startsWith('halo2.')) return 'rig';
   return 'look';
 }
 
@@ -688,6 +693,8 @@ Object.assign(LABELS, {
   'vts.enabled': 'follow the avatar', 'vts.move': 'moves with it', 'vts.rotate': 'turns with it', 'vts.size': 'grows with it',
   'vts.smooth': 'catch-up time (s)', 'vts.port': 'VTube Studio port',
   'vts.sway': 'branches trail behind', 'vts.swayTurn': 'trail when tilting',
+  'halo2.mode': 'second halo', 'halo2.param': 'VTube Studio parameter', 'halo2.when': 'lit while it is', 'halo2.threshold': 'than',
+  'halo2.fade': 'fade (s)', 'halo2.x': 'sideways from the first', 'halo2.y': 'up from the first', 'halo2.size': 'size', 'halo2.tilt': 'tilt (deg)',
 });
 Object.assign(TIPS, {
   'vts.enabled': 'Connect to VTube Studio and move the picture with what it is pinned to. Off: the picture stays where Fit to avatar put it.',
@@ -697,6 +704,15 @@ Object.assign(TIPS, {
   'vts.smooth': 'Seconds the picture takes to catch up with the avatar. 0 = at once; a little hides the jitter of face tracking.',
   'vts.sway': 'Physics: when the avatar moves, the branches and the halo vine lean back against the movement and swing when it stops, like hair. 0 = everything moves rigidly with the avatar. How long they swing is "springiness", how much thin twigs add is "twigs move on their own" (Reaction, Note starts and Loudness).',
   'vts.swayTurn': 'How much tilting your head (and leaning toward the camera) swings the branches: the trees on either side swing opposite ways, the further out the more. 0 = only moving sideways and up and down does.',
+  'halo2.mode': 'Off: one halo, as always. As the parameter says: the second halo lights up instead of the first while the VTube Studio parameter below says so. Always the second: to fit it.',
+  'halo2.param': 'The name of the parameter, exactly as VTube Studio shows it. Either an input parameter (the tracking ones such as FaceAngleX or MouthOpen, or one another plugin added) or one of your model\'s Live2D parameters by its ID (a toggle or expression of the model usually moves one, e.g. ParamHaloOn). The status line at the top shows the value it reads, or "not found".',
+  'halo2.when': 'Above: the second halo is lit while the parameter is higher than the value below. Below: while it is lower.',
+  'halo2.threshold': 'The value the parameter is compared with. For a toggle that goes from 0 to 1, 0.5. Type a number to go past the slider.',
+  'halo2.fade': 'Seconds the one halo takes to fade out and the other to light up. 0 = at once.',
+  'halo2.x': 'Where the second halo is: this far to the right of the first (negative = left), in the same units as "idle halo sideways".',
+  'halo2.y': 'Where the second halo is: this far above the first (negative = below), in the same units as "idle halo height".',
+  'halo2.size': 'The second halo\'s size, as a multiple of the first.',
+  'halo2.tilt': 'The second halo turned by this many degrees.',
   'vts.port': 'The port of VTube Studio\'s plugin API (its settings show it; 8001 unless you changed it).',
   'glow.tint': 'A colour the glow leans toward; the branches and leaves keep their own colours.',
   'glow.tintAmount': 'How far the glow leans toward the glow colour.',

@@ -32,6 +32,18 @@ export class Instances {
     return this.count++ * FLOATS_PER_INSTANCE;
   }
 
+  /** Every instance of layer `from` added since `start` (an earlier `count`), again in layer `to`:
+   *  the same drawing at another place (LayerUniforms.set) and opacity. */
+  copyLayer(from: number, to: number, start: number) {
+    const end = this.count, F = FLOATS_PER_INSTANCE;
+    for (let i = start; i < end; i++) {
+      if (this.data[i * F + 13] !== from) continue;
+      const o = this.slot(); // (may replace this.data)
+      this.data.copyWithin(o, i * F, i * F + F);
+      this.data[o + 13] = to;
+    }
+  }
+
   /** A tapered segment A→B (local coords), radii, flex at both ends, colour, glow, layer. */
   stroke(
     ax: number, ay: number, bx: number, by: number,
@@ -129,7 +141,7 @@ export class LayerUniforms {
     if (i < 0 || i >= MAX_LAYERS) return;
     const th = angle - Math.PI / 2;
     const c = Math.cos(th) * scale, s = Math.sin(th) * scale;
-    this.org.set([ox, oy, 0, 0], i * 4);
+    this.org.set([ox, oy, 1, 0], i * 4); // z: the layer's opacity (opacity())
     // world = org + [a c; b d] * local, stored as (a, b, c, d).
     this.mat.set([c * sx, s * sx, -s * sy, c * sy], i * 4);
     this.mA.set(motion.a, i * 4);
@@ -137,6 +149,11 @@ export class LayerUniforms {
     this.mC.set(motion.c, i * 4);
     this.mD.set(motion.d ?? ZERO4, i * 4);
     this.shape[i * 4] = squash;
+  }
+
+  /** How much of layer i shows (1 = all; set() puts it back to 1). */
+  opacity(i: number, a: number) {
+    if (i >= 0 && i < MAX_LAYERS) this.org[i * 4 + 2] = a;
   }
 }
 

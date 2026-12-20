@@ -119,6 +119,16 @@ export class VtsLink {
   private pointFound = true;
   private modelLoaded = true;
 
+  /** A parameter to read (halo2.param): '' = none. An input parameter (tracking, or one a plugin
+   *  added) is asked for by name; a name VTube Studio does not know that way is looked up among
+   *  the loaded model's Live2D parameters. Asked ten times a second: there is no event for it. */
+  paramName = '';
+  /** Its value now (null: not known, or no such parameter). */
+  paramValue: number | null = null;
+  private paramFrom: 'input' | 'live2d' = 'input';
+  private paramAsked = 0;
+  private paramSeen = 0;
+
   constructor(private store: VtsStore) {}
 
   /** Call every frame: keeps the connection and the subscriptions in step with the settings. */
@@ -134,7 +144,28 @@ export class VtsLink {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     // The token arrived from another page (or changed): sign in with it.
     if ((this.state === 'noToken' || this.state === 'denied') && this.store.token() && this.store.token() !== this.badToken) this.signIn();
-    if (this.state === 'ready') this.subscribe();
+    if (this.state === 'ready') {
+      this.subscribe();
+      this.askParam();
+    }
+  }
+
+  private askParam() {
+    const now = performance.now();
+    if (now - this.paramSeen > 1500) this.paramValue = null; // no answer for a while: not known
+    if (!this.paramName || now - this.paramAsked < 100) return;
+    this.paramAsked = now;
+    if (this.paramFrom === 'input') this.send('ParameterValueRequest', 'param', { name: this.paramName });
+    else this.send('Live2DParameterListRequest', 'param-l2d');
+  }
+
+  /** Read this parameter from now on ('' = none). */
+  watch(name: string) {
+    name = name.trim();
+    if (name === this.paramName) return;
+    this.paramName = name;
+    this.paramValue = null;
+    this.paramFrom = 'input';
   }
 
   /** The pin as the settings have it (null: nothing to follow). */
@@ -191,6 +222,10 @@ export class VtsLink {
       case 'signing': return 'signing in';
     }
     if (this.picking) return 'click your avatar in VTube Studio';
+    return this.pinStatus() + (this.paramName ? ` · ${this.paramName} ${this.paramValue === null ? 'not found' : +this.paramValue.toFixed(2)}` : '');
+  }
+
+  private pinStatus(): string {
     const pin = this.pin;
     if (this.noPointTracking && pin?.kind !== 'model') return 'this VTube Studio cannot pin to a point (use Follow the whole model)';
     if (!pin) return 'connected, not pinned';
@@ -334,7 +369,24 @@ export class VtsLink {
           this.noPointTracking = true;
           this.pending = null;
         } else if (m.requestID === 'model-now') this.wantModelPin = false;
+        else if (m.requestID === 'param') this.paramFrom = 'live2d'; // not an input parameter
+        else if (m.requestID === 'param-l2d') this.paramFrom = 'input'; // no model: ask the other way again
         break;
+      case 'ParameterValueResponse':
+        if (d.name === this.paramName && typeof d.value === 'number') {
+          this.paramValue = d.value;
+          this.paramSeen = performance.now();
+        }
+        break;
+      case 'Live2DParameterListResponse': {
+        const list = (Array.isArray(d.parameters) ? d.parameters : []) as { name?: string; value?: number }[];
+        const hit = list.find((q) => q.name === this.paramName);
+        if (hit && typeof hit.value === 'number') {
+          this.paramValue = hit.value;
+          this.paramSeen = performance.now();
+        } else this.paramFrom = 'input';
+        break;
+      }
       case 'ModelClickedEvent': {
         if (!this.picking) break;
         const hits = (Array.isArray(d.artMeshHits) ? d.artMeshHits : []) as { artMeshOrder?: number; isMasked?: boolean; hitInfo?: MeshPoint }[];

@@ -622,6 +622,27 @@ export const defaults = {
     /** What the picture is pinned to, and where the avatar was when it fitted (hidden row; vts.ts). */
     pin: '',
   },
+  /** A second place for the live halo: it lights up there instead, as a parameter in VTube Studio
+   *  says (a toggle or an expression of the model, a tracking value, a parameter another plugin
+   *  sets). The halo fades out at the first place while it fades in at the second. */
+  halo2: {
+    /** off: never. parameter: as the VTube Studio parameter says. second: always (to fit it). */
+    mode: 'off' as 'off' | 'parameter' | 'second',
+    /** The parameter's name as VTube Studio shows it: an input parameter (FaceAngleX, MouthOpen,
+     *  one a plugin added) or one of the model's Live2D parameters (its ID, e.g. ParamCheek). */
+    param: '',
+    /** The second halo is lit while the parameter is above / below the value. */
+    when: 'above' as 'above' | 'below',
+    threshold: 0.5,
+    /** Seconds one fades out and the other in. */
+    fade: 0.4,
+    /** Where the second halo is, from the first (right and up, in the units of halo.restX), and
+     *  its size (times the first's) and tilt (degrees). */
+    x: 0.8,
+    y: 0,
+    size: 1,
+    tilt: 0,
+  },
   detect: {
     /** Seconds of one continuous note before vibrato can be read. */
     vibratoMinNote: 0.45,

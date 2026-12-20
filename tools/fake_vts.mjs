@@ -6,6 +6,8 @@
 // asks for a click, and moves a made-up model: it drifts, turns and zooms slowly, and its head
 // tilts faster on top of that. --no-tracking: an older VTube Studio that cannot track a point
 // (only "Follow the whole model" works). --still: nothing moves.
+// Parameters, for the second halo: the input parameter "HaloSwitch" flips between 0 and 1 every
+// 4 s, the Live2D parameter "ParamForm" every 6 s.
 // Only the messages the viewer uses (viewer/src/vts.ts) are answered. No dependencies.
 
 import { createServer } from 'node:http';
@@ -123,6 +125,15 @@ server.on('upgrade', (req, socket) => {
     if (m.messageType === 'CurrentModelRequest')
       return send('CurrentModelResponse', id, { modelLoaded: true, modelName: 'Fake model', modelID: MODEL_ID, modelPosition: scene(now()).model });
     if (m.messageType === 'EventSubscriptionRequest') return subscribe(id, d);
+    if (m.messageType === 'ParameterValueRequest') {
+      if (d.name !== 'HaloSwitch') return error(id, 500, 'Parameter not found: ' + d.name);
+      return send('ParameterValueResponse', id, { name: d.name, addedBy: 'Fake plugin', value: Math.floor(now() / 4) % 2, min: 0, max: 1, defaultValue: 0 });
+    }
+    if (m.messageType === 'Live2DParameterListRequest')
+      return send('Live2DParameterListResponse', id, { modelLoaded: true, modelName: 'Fake model', modelID: MODEL_ID, parameters: [
+        { name: 'ParamAngleX', value: 30 * Math.sin(now()), min: -30, max: 30, defaultValue: 0 },
+        { name: 'ParamForm', value: Math.floor(now() / 6) % 2, min: 0, max: 1, defaultValue: 0 },
+      ] });
     error(id, 1, 'Not in the fake: ' + m.messageType);
   }
 

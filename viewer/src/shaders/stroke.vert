@@ -11,7 +11,7 @@ layout(location = 4) in vec4 a_bend;  // pivot.xy (local), pivot flex, heading (
 layout(location = 5) in vec4 a_prev;  // the chain's point before A: xy (local), flex, 1 = given
 
 const int MAX_LAYERS = 32;
-uniform vec4 u_org[MAX_LAYERS];     // origin.xy
+uniform vec4 u_org[MAX_LAYERS];     // origin.xy, opacity
 uniform vec4 u_mat[MAX_LAYERS];     // 2x2 matrix (columns: xy, zw), rotation * scale * squash
 uniform vec4 u_pin;                 // the pin: 2x2 matrix (columns: xy, zw) ...
 uniform vec2 u_pinT;                // ... and offset, applied to halo space (vts.ts)
@@ -79,7 +79,7 @@ void main() {
   v_a = A;
   v_b = B;
   v_r = vec2(rA, rB);
-  v_col = a_col;
+  v_col = vec4(a_col.rgb, a_col.a * u_org[layer].z);
   v_glow = a_misc.x;
   v_join = a_misc.z;
   v_u = u;

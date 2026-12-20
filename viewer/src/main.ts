@@ -374,15 +374,33 @@ function start() {
     setPin: (v) => setVts('pin', v),
   });
   const follower = new PinFollower();
+  /** The second halo (halo2): 0 = the live halo is at its own place, 1 = at the second, between =
+   *  fading out at one while lighting up at the other. */
+  let halo2Mix = 0;
+  /** Where a halo is at the second place. */
+  const secondPlace = (cx: number, cy: number, R: number) => {
+    const q = params.halo2;
+    return { cx: cx + q.x, cy: cy + q.y, R: R * Math.max(0.05, q.size) };
+  };
+  /** The halo's place as it mostly shows now (for what starts from it: the planting). */
+  const haloPlace = (h: { cx: number; cy: number; R: number }) => (halo2Mix > 0.5 ? secondPlace(h.cx, h.cy, h.R) : h);
   let vtsAt = performance.now();
   function vtsStep() {
     // Real time, not the simulation's (which is capped after a stall): speeds must come out true.
     const nowMs = performance.now(), dt = Math.min(1, (nowMs - vtsAt) / 1000);
     vtsAt = nowMs;
-    const v = params.vts, on = v.enabled && !themesPage;
-    vts.update(on, v.port);
-    status.vts = on ? vts.status(v.port) : '';
-    follower.update(dt, on ? vts.pin : null, vts.pose, v.smooth);
+    const v = params.vts, q = params.halo2, follow = v.enabled && !themesPage;
+    const byParam = q.mode === 'parameter' && !!q.param.trim() && !themesPage;
+    // The link serves both: following the avatar, and the parameter that switches the halo.
+    vts.watch(byParam ? q.param : '');
+    vts.update(follow || byParam, v.port);
+    status.vts = follow || byParam ? vts.status(v.port) : '';
+    follower.update(dt, follow ? vts.pin : null, vts.pose, v.smooth);
+    // The second halo: lit while the parameter says so (not known = the first).
+    const pv = vts.paramValue;
+    const second = q.mode === 'second' || (byParam && pv !== null && (q.when === 'above' ? pv > q.threshold : pv < q.threshold));
+    const step = q.fade > 1e-3 ? dt / q.fade : 1;
+    halo2Mix = clamp(halo2Mix + (second ? step : -step));
   }
   /** Physics: what the avatar's movement does to the springs of a layer whose middle is here. */
   const pullAt = (px: number, py: number): [number, number] | undefined => {
@@ -1116,7 +1134,7 @@ function start() {
     if (h.vine.gone.size) for (let i = 0; i < n; i++) if (h.vine.gone.has(ids[i])) decoAlpha[i] = 0;
     return {
       sk, vis: h.vine.vis.slice(0, n), alpha, decoAlpha, ids,
-      cx: h.cx, cy: h.cy, R: h.R, theme: h.look.theme, density: h.look.density, colour: tinted(hexToRgb(h.look.colour)),
+      ...haloPlace(h), theme: h.look.theme, density: h.look.density, colour: tinted(hexToRgb(h.look.colour)),
       seed: h.vine.seed, lead: h.vine.leadTip(),
       sizeMul: Math.pow(clamp(h.R / Math.max(0.05, params.halo.openRadius), 0.25, 1), 0.7),
       idle: 1 - smooth(clamp(h.open)),
@@ -1781,11 +1799,29 @@ function start() {
           return trail.at((travel * d) / Math.PI);
         };
       }
+      const L0 = layer, f0 = front.count, d0 = frontDeco.count;
       try {
         drawHaloBody(h, fade);
       } finally {
         glowAlong = null;
       }
+      // The second halo (halo2): the same drawing at the second place. While one fades into the
+      // other it is there twice, each at its share of the opacity.
+      const m = smooth(halo2Mix);
+      if (m <= 0 || layer !== L0 + 1) return;
+      const hp = params.halo, q = params.halo2;
+      const idle = 1 - smooth(clamp(h.open));
+      const spawn = Math.max(0.001, easeOutBack(clamp((t - h.spawnT0) / Math.max(0.05, hp.spawnSeconds))));
+      const at = secondPlace(h.cx, h.cy, h.R * spawn);
+      const to = m >= 1 ? L0 : layer;
+      if (to >= MAX_LAYERS) return;
+      layerU.set(to, at.cx, at.cy, Math.PI / 2 + (hp.tilt * idle + q.tilt) * deg, at.R, h.motion, 1 - clamp(hp.squish, 0, 0.95) * idle);
+      if (to === L0) return;
+      layerU.opacity(L0, 1 - m);
+      layerU.opacity(to, m);
+      front.copyLayer(L0, to, f0);
+      frontDeco.copyLayer(L0, to, d0);
+      layer++;
     };
     const drawHaloBody = (h: LiveHalo, fade: number) => {
       if (layer >= MAX_LAYERS) return;
@@ -1997,7 +2033,7 @@ function start() {
 
   /** Someone sings, or something is being planted, pruned or faded out: draw at the full rate. */
   function sceneActive() {
-    if (commits.length || dying.length || endingHalos.length || follower.moving) return true;
+    if (commits.length || dying.length || endingHalos.length || follower.moving || (halo2Mix > 0 && halo2Mix < 1)) return true;
     for (const h of halos) if (h.drive.voice || h.drive.energy > 0.03 || h.drive.flash > 0.03) return true;
     for (const s of slots) if (s.drive.voice || s.drive.energy > 0.03 || s.drive.flash > 0.03) return true;
     return false;
@@ -2076,6 +2112,7 @@ function start() {
     /** Following the avatar: the link's state, the latest pose and the eased offset. */
     vts: () => ({ state: vts.state, status: status.vts, pin: vts.pin, pose: vts.pose,
       offset: { dx: follower.dx, dy: follower.dy, rot: follower.rot, logSize: follower.logSize },
+      param: vts.paramValue, halo2: halo2Mix,
       speed: { vx: follower.vx, vy: follower.vy, vRot: follower.vRot, vLogSize: follower.vLogSize },
       pulls: slots.map((s) => { const m = s.place.angle; return pullAt(s.place.ox + 1.1 * Math.cos(m), s.place.oy + 1.1 * Math.sin(m)); }) }),
     /** Shape checks for each take's newest tree (docs/fable-consult.md, A7). */

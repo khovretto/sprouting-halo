@@ -33,7 +33,8 @@ The parts keep the short name Sprout: **Sprout.exe** (the app) and **Sprout Tap*
   presets for how it answers the voice, and themes (leaves, thorns, Christmas wreath, briar, or your own
   made from PNG pictures).
 - **Follows your avatar.** Pin the picture to a point on your model in VTube Studio (through its
-  plugin API): the halo and the trees move, tilt and grow with your head.
+  plugin API): the halo and the trees move, tilt and grow with your head. A VTube Studio parameter
+  can switch the live halo to a second place (for a model with two forms).
 - **Per-track control from the DAW.** Each Sprout Tap window sets its track's role and, if you
   want, its own theme, leaf amount and colour. Everything else follows the look.
 - **One settings panel for everything,** synced live between the browser you tweak in and the

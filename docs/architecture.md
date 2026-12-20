@@ -141,7 +141,16 @@ OBS page through the normal settings sync.
   they do after a gust. Still planned: the whole picture floating behind the pin, and loose leaves
   that stay in the world.
 
-`tools/fake_vts.mjs` answers the same messages with a moving made-up model.
+- **The second halo** (`halo2.*`). The link reads one parameter ten times a second (there is no
+  event for parameter values): `ParameterValueRequest` by name, and if VTube Studio does not know
+  it as an input parameter, `Live2DParameterListRequest` and the entry of that name. Above or
+  below `halo2.threshold` moves `halo2Mix` (main.ts) between 0 and 1 over `halo2.fade`. The halo
+  is drawn once; at 1 its layer is placed at the second place, and in between its instances are
+  copied into a second layer there (`Instances.copyLayer`), the two layers sharing the opacity
+  (`LayerUniforms.opacity`, `u_org[].z`, multiplied into the alpha in both vertex shaders).
+
+`tools/fake_vts.mjs` answers the same messages with a moving made-up model, an input parameter
+(`HaloSwitch`) and a Live2D parameter (`ParamForm`) that flip between 0 and 1.
 
 ## 6. Files on disk
 

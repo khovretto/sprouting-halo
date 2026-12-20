@@ -91,6 +91,14 @@ const RANGES: Record<string, Spec> = {
   'vts.size': { min: 0, max: 2 },
   'vts.smooth': { min: 0, max: 0.5 },
   'vts.sway': { min: 0, max: 3 },
+  'halo2.mode': { options: { Off: 'off', 'As the parameter says': 'parameter', 'Always the second': 'second' } },
+  'halo2.when': { options: { Above: 'above', Below: 'below' } },
+  'halo2.threshold': { min: -1, max: 1 },
+  'halo2.fade': { min: 0, max: 3 },
+  'halo2.x': { min: -3, max: 3 },
+  'halo2.y': { min: -3, max: 3 },
+  'halo2.size': { min: 0.2, max: 3 },
+  'halo2.tilt': { min: -180, max: 180 },
   'vts.swayTurn': { min: 0, max: 3 },
   'vts.port': { min: 1, max: 65535, step: 1 },
   'scene.layers': { min: 1, max: 17, step: 1 },
@@ -1469,6 +1477,9 @@ Shift-click: factory default ${fmt(d)}`));
       if (bar) bar.style.display = grad ? '' : 'none';
     }
     hide('glow.tint', false);
+    // Second halo: the parameter rows only when a parameter decides; the rest only when it is on.
+    for (const k of ['param', 'when', 'threshold']) hide('halo2.' + k, p.halo2.mode !== 'parameter');
+    for (const k of ['fade', 'x', 'y', 'size', 'tilt']) hide('halo2.' + k, p.halo2.mode === 'off');
     // Look palette: its list and pick only when the look brings its own colours.
     const pal = p.palette.from === 'list';
     hide('palette.list', !pal);
