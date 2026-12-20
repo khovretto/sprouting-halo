@@ -132,8 +132,14 @@ OBS page through the normal settings sync.
   about the pin, then the pin's own move. The renderer applies it in both vertex shaders
   (`u_pin`, `u_pinT`) just before the view, and divides `u_px` by the scale so edges stay one
   pixel soft. The preview overlay applies the same transform to its canvas.
-- **Physics** (planned) belongs in `PinFollower`: it gets the raw target every frame and owns the
-  state the picture is drawn with.
+- **Physics, step one: branches trail behind.** `PinFollower` also keeps how fast the offset
+  changes (eased over 0.1 s; a pose that appears or jumps counts as no movement). `pinDrag` turns
+  that into a lean for one layer: against the speed of the layer's middle (the pin's own movement,
+  plus turning and growing about the pin, which grow with the distance from it), 0.16 rad per halo
+  radius per second, at most 0.6 rad. It is added to the wind's push on the layer's springs
+  (`LayerMotion.update`, `pull`), so limbs, shoots and twigs follow through and swing back as
+  they do after a gust. Still planned: the whole picture floating behind the pin, and loose leaves
+  that stay in the world.
 
 `tools/fake_vts.mjs` answers the same messages with a moving made-up model.
 

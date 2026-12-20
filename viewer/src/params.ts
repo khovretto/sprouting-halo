@@ -610,6 +610,11 @@ export const defaults = {
     size: 1,
     /** Seconds the picture takes to catch up (0 = at once). */
     smooth: 0.03,
+    /** Physics: how far the branches trail behind when the avatar moves (they swing back when it
+     *  stops; motion.springiness sets for how long). 0 = they move rigidly with it. */
+    sway: 1,
+    /** How much of that comes from the avatar tilting and growing (the sides swing opposite ways). */
+    swayTurn: 1,
     /** VTube Studio's plugin API port. */
     port: 8001,
     /** The permission VTube Studio gave (hidden row). */

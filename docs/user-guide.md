@@ -152,6 +152,8 @@ instead of standing still behind it.
 | turns with it | How far it tilts with the avatar. 0 keeps it upright; negative turns it the other way. |
 | grows with it | How much it grows and shrinks with the avatar (point pins only). |
 | catch-up time | Seconds the picture takes to catch up. A little hides the jitter of face tracking. |
+| branches trail behind | Physics: when the avatar moves, the branches and the halo vine lean back against the movement and swing when it stops, like hair. 0 = everything moves rigidly with the avatar. How long they swing is "springiness" (Reaction → Note starts, Advanced). |
+| trail when tilting | How much tilting your head, or leaning toward the camera, swings the branches: the trees on either side swing opposite ways. |
 
 **Follow the whole model** follows the model only when you drag, turn or zoom it in VTube Studio,
 not the head as it moves with your face. Use it when the status says that this VTube Studio

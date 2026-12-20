@@ -54,8 +54,9 @@ export class LayerMotion {
     }
   }
 
-  /** scale: 1 for plants, about 0.6 for the halo. ring: the halo's oval / trefoil mode. */
-  update(d: Drive, wind: Wind, dt: number, p: Params, scale: number, ring: boolean) {
+  /** scale: 1 for plants, about 0.6 for the halo. ring: the halo's oval / trefoil mode.
+   *  pull: an outside lean on the springs (radians, world), e.g. the avatar's movement (vts.ts). */
+  update(d: Drive, wind: Wind, dt: number, p: Params, scale: number, ring: boolean, pull?: [number, number]) {
     const m = p.motion;
     const amp = m.swayDeg * deg * scale * (m.idle + (1 - m.idle) * clamp(d.slow * 1.5));
 
@@ -66,8 +67,8 @@ export class LayerMotion {
     // springs like a push.
     this.swell = damp(this.swell, clamp((d.energy - d.slow) * 2, -1, 1), 4, dt);
     const swell = this.swell;
-    const fx = 0.8 * amp * side;
-    const fy = amp * (0.6 * swell + 0.2 * noise1(wind.raw * 0.23, 40 + this.seed));
+    const fx = 0.8 * amp * side + (pull ? pull[0] * scale : 0);
+    const fy = amp * (0.6 * swell + 0.2 * noise1(wind.raw * 0.23, 40 + this.seed)) + (pull ? pull[1] * scale : 0);
 
     // motion.kickDeg (off by default): a note start is a push with the wind and upward.
     if (d.onset && dt > 0 && m.kickDeg > 0) {

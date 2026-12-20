@@ -90,6 +90,8 @@ const RANGES: Record<string, Spec> = {
   'vts.rotate': { min: -2, max: 2 },
   'vts.size': { min: 0, max: 2 },
   'vts.smooth': { min: 0, max: 0.5 },
+  'vts.sway': { min: 0, max: 3 },
+  'vts.swayTurn': { min: 0, max: 3 },
   'vts.port': { min: 1, max: 65535, step: 1 },
   'scene.layers': { min: 1, max: 17, step: 1 },
   'scene.timeScale': { min: 0, max: 4 },

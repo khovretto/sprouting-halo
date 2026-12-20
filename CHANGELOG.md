@@ -12,6 +12,9 @@ Viewer only (same bus, v5).
   the trees move, tilt and grow with it. "Follow the whole model" is the fallback for a VTube
   Studio that cannot track a point. The permission and the pin sync to the OBS source.
   `tools/fake_vts.mjs` stands in for VTube Studio when testing.
+- **Physics, step one:** while following, the branches and the halo vine trail behind the
+  avatar's movement and swing back when it stops (Setup → Follow the avatar: branches trail
+  behind, trail when tilting).
 
 ## 0.2.0 (bus v5)
 

@@ -4,8 +4,8 @@
 // model as a whole (ModelMovedEvent: only where you drag, turn and zoom it).
 //
 //   VtsLink      the connection: permission, the token, picking the point, the pose stream
-//   PinFollower  the pose, eased. Physics (lag, overshoot, swing) belongs here later: it gets the
-//                raw target every frame and owns the state the picture is drawn with.
+//   PinFollower  the pose, eased, and how fast it is changing (what the branch springs feel)
+//   pinDrag      that speed as a pull on one layer's springs: branches trail behind the avatar
 //   pinMatrix    the eased pose as a transform of halo space (renderer: u_pin, u_pinT)
 //
 // Both the token and the pin are ordinary settings (vts.token, vts.pin: hidden rows), so they are
@@ -421,6 +421,12 @@ export class PinFollower implements PinOffset {
   logSize = 0;
   /** Still catching up, or the avatar is moving: draw at the full rate. */
   moving = false;
+  /** How fast the offset changes, eased over about 0.1 s (per second; units as above). */
+  vx = 0;
+  vy = 0;
+  vRot = 0;
+  vLogSize = 0;
+  private fresh = true;
 
   /** One step toward the pose (null: back to where the picture sits unpinned). smooth = seconds. */
   update(dt: number, pin: Pin | null, pose: Pose | null, smooth: number) {
@@ -438,6 +444,19 @@ export class PinFollower implements PinOffset {
     this.dy += ey * k;
     this.rot = wrapDeg(this.rot + er * k);
     this.logSize += es * k;
+    // Speed, for the physics. A pose that appears or goes (pinned, re-centred, connection lost) is
+    // a jump, not a movement: nothing is thrown about by it.
+    const live = !!(pin && pose);
+    const jump = this.fresh || !live || Math.abs(ex) + Math.abs(ey) > 0.5 || Math.abs(er) > 60;
+    this.fresh = !live;
+    if (dt > 1e-4) {
+      const kv = 1 - Math.exp(-dt / 0.1);
+      const to = (v: number, d: number) => v + ((jump ? 0 : d / dt) - v) * kv;
+      this.vx = to(this.vx, ex * k);
+      this.vy = to(this.vy, ey * k);
+      this.vRot = to(this.vRot, er * k);
+      this.vLogSize = to(this.vLogSize, es * k);
+    }
     this.moving = Math.abs(ex) + Math.abs(ey) > 2e-4 || Math.abs(er) > 0.02 || Math.abs(es) > 2e-4;
   }
 
@@ -472,4 +491,39 @@ export function pinMatrix(o: PinOffset, ref: Pose, view: { cx: number; cy: numbe
   const k = Math.exp(gains.size * o.logSize);
   const a = k * Math.cos(th), b = k * Math.sin(th), c = -b, d = a;
   return { a, b, c, d, tx: ax - (a * ax0 + c * ay0), ty: ay - (b * ax0 + d * ay0), k };
+}
+
+/** Radians of lean per halo radius per second of movement, at vts.sway 1. */
+const DRAG = 0.16;
+/** The most the avatar's movement leans a layer (radians). */
+const DRAG_MAX = 0.6;
+
+/**
+ * Physics, step one: the pull of the avatar's movement on a layer's springs (motion.ts), as a lean
+ * in halo space (radians at the tips). A layer is dragged through the air by the pin: it leans
+ * against the way its middle is moving, and the springs make it swing back when the avatar stops.
+ * (px, py): the layer's middle, halo space, as fitted. Moving the model drags every layer the same
+ * way; tilting drags the two sides opposite ways; growing blows them outward.
+ */
+export function pinDrag(o: PinFollower, ref: Pose, view: { cx: number; cy: number; hw: number; hh: number },
+                        gains: { move: number; rotate: number; size: number; sway: number; swayTurn: number },
+                        px: number, py: number): [number, number] {
+  if (gains.sway <= 0) return [0, 0];
+  const th = (-gains.rotate * o.rot * Math.PI) / 180, k = Math.exp(gains.size * o.logSize);
+  // The pin's own speed on screen, in the picture's frame (before the pin turns and scales it).
+  const sx = gains.move * o.vx * view.hw, sy = gains.move * o.vy * view.hh;
+  const c = Math.cos(th) / k, s = Math.sin(th) / k;
+  let vx = c * sx + s * sy, vy = -s * sx + c * sy;
+  // Turning and growing about the pin: the further out the layer, the faster it moves.
+  const rx = px - (view.cx + ref.x * view.hw), ry = py - (view.cy + ref.y * view.hh);
+  const w = (-gains.rotate * o.vRot * Math.PI) / 180 * gains.swayTurn, g = gains.size * o.vLogSize * gains.swayTurn;
+  vx += -w * ry + g * rx;
+  vy += w * rx + g * ry;
+  let fx = -DRAG * gains.sway * vx, fy = -DRAG * gains.sway * vy;
+  const m = Math.hypot(fx, fy);
+  if (m > DRAG_MAX) {
+    fx *= DRAG_MAX / m;
+    fy *= DRAG_MAX / m;
+  }
+  return [fx, fy];
 }

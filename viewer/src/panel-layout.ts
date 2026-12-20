@@ -195,7 +195,7 @@ export const FOLDERS: FolderSpec[] = [
   },
   {
     id: 'vts', tab: 'setup', title: 'Follow the avatar', note: 'VTube Studio',
-    keys: ['vts.enabled', 'vts.move', 'vts.rotate', 'vts.size', 'vts.smooth'],
+    keys: ['vts.enabled', 'vts.move', 'vts.rotate', 'vts.size', 'vts.smooth', 'vts.sway', 'vts.swayTurn'],
     advanced: ['vts.port'],
   },
   {
@@ -687,6 +687,7 @@ for (const r of ['colBranch', 'colLeaf', 'colAccent', 'colHalo'])
 Object.assign(LABELS, {
   'vts.enabled': 'follow the avatar', 'vts.move': 'moves with it', 'vts.rotate': 'turns with it', 'vts.size': 'grows with it',
   'vts.smooth': 'catch-up time (s)', 'vts.port': 'VTube Studio port',
+  'vts.sway': 'branches trail behind', 'vts.swayTurn': 'trail when tilting',
 });
 Object.assign(TIPS, {
   'vts.enabled': 'Connect to VTube Studio and move the picture with what it is pinned to. Off: the picture stays where Fit to avatar put it.',
@@ -694,6 +695,8 @@ Object.assign(TIPS, {
   'vts.rotate': 'How far the picture turns when the avatar tilts (pinned to a point) or when you turn the model. 0 = it stays upright. Negative = the other way.',
   'vts.size': 'How much the picture grows and shrinks with the avatar (zooming the model, leaning toward the camera). 0 = it keeps its size. Works with a point pin only.',
   'vts.smooth': 'Seconds the picture takes to catch up with the avatar. 0 = at once; a little hides the jitter of face tracking.',
+  'vts.sway': 'Physics: when the avatar moves, the branches and the halo vine lean back against the movement and swing when it stops, like hair. 0 = everything moves rigidly with the avatar. How long they swing is "springiness", how much thin twigs add is "twigs move on their own" (Reaction, Note starts and Loudness).',
+  'vts.swayTurn': 'How much tilting your head (and leaning toward the camera) swings the branches: the trees on either side swing opposite ways, the further out the more. 0 = only moving sideways and up and down does.',
   'vts.port': 'The port of VTube Studio\'s plugin API (its settings show it; 8001 unless you changed it).',
   'glow.tint': 'A colour the glow leans toward; the branches and leaves keep their own colours.',
   'glow.tintAmount': 'How far the glow leans toward the glow colour.',

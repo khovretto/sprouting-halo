@@ -13,7 +13,7 @@ import { branchNatural, loadThemes, onThemesChanged, themeDef } from './themes';
 import { buildThemeEditor } from './theme-editor';
 import { Ink, InkWave, inkAt, inkPt, MixWay, newInk, ringS, setInk, waveAt } from './colour';
 import { LABELS } from './panel-layout';
-import { pinMatrix, PinFollower, VtsLink } from './vts';
+import { pinDrag, pinMatrix, PinFollower, VtsLink } from './vts';
 import { clearAvatarImage, loadAvatarImage, pickAvatarImage } from './avatar-image';
 import { LayerMotion, Wind } from './motion';
 import { CommitAnimation, CommitHooks, CommitTarget, HaloSnapshot } from './growth/commit';
@@ -374,12 +374,22 @@ function start() {
     setPin: (v) => setVts('pin', v),
   });
   const follower = new PinFollower();
-  function vtsStep(dt: number) {
+  let vtsAt = performance.now();
+  function vtsStep() {
+    // Real time, not the simulation's (which is capped after a stall): speeds must come out true.
+    const nowMs = performance.now(), dt = Math.min(1, (nowMs - vtsAt) / 1000);
+    vtsAt = nowMs;
     const v = params.vts, on = v.enabled && !themesPage;
     vts.update(on, v.port);
     status.vts = on ? vts.status(v.port) : '';
     follower.update(dt, on ? vts.pin : null, vts.pose, v.smooth);
   }
+  /** Physics: what the avatar's movement does to the springs of a layer whose middle is here. */
+  const pullAt = (px: number, py: number): [number, number] | undefined => {
+    const pin = vts.pin, v = lastView;
+    if (!pin || !v || !params.vts.enabled) return undefined;
+    return pinDrag(follower, pin.ref, { cx: v.cx, cy: v.cy, hw: v.W / 2 / v.s, hh: v.H / 2 / v.s }, params.vts, px, py);
+  };
   /** A pin button: following on, then the button's own work. */
   const vtsDo = (run: () => void) => {
     if (!params.vts.enabled) {
@@ -1321,7 +1331,7 @@ function start() {
       h.f = f;
       h.drive.update(f, dt, params);
       h.drive.harmony = f ? harmony.amount(f.id) : 0;
-      h.motion.update(h.drive, wind, dt, params, 0.6, true);
+      h.motion.update(h.drive, wind, dt, params, 0.6, true, pullAt(h.cx, h.cy));
       // A look change sweeping round: done once the wave has gone round.
       if (h.wave && t - h.wave.t0 > Math.max(0.3, params.transitions.lookChangeSeconds)) h.wave = undefined;
       h.vine.update(dt, h.drive, !!f?.onset, params, h.wave && !h.wave.oldVine ? h.wave.prev.halo.tailDeg : 0);
@@ -1404,7 +1414,9 @@ function start() {
       const f = takes[k];
       s.drive.update(f, dt, params);
       s.drive.harmony = harmony.amount(s.id);
-      s.motion.update(s.drive, wind, dt, params, 1, false);
+      // (the avatar's movement pulls at the middle of the tree: a radius out from its hub)
+      const mid = pl.angle + spin * pl.tierDir;
+      s.motion.update(s.drive, wind, dt, params, 1, false, pullAt(pl.ox + 1.1 * pl.scale * Math.cos(mid), pl.oy + 1.1 * pl.scale * Math.sin(mid)));
       const pending = !!s.commit && s.commit.stampedAt < 0;
       // A change to the trees' shape (a Look preset, a slider, the layout): a tree that has shown is
       // not rebuilt in place. Once the settings have rested for a moment the living trees go the way
@@ -2031,7 +2043,7 @@ function start() {
       const dt = obs ? realDt : params.scene.paused ? 0 : realDt * params.scene.timeScale;
       const t0 = performance.now();
       for (let i = 0; i < steps; i++) simulate(dt, realDt);
-      vtsStep(elapsed);
+      vtsStep();
       perfAdd('sim', performance.now() - t0);
       if (sceneActive()) activeUntil = now + IDLE_HOLD;
       draw();
@@ -2063,7 +2075,9 @@ function start() {
     view: () => lastView,
     /** Following the avatar: the link's state, the latest pose and the eased offset. */
     vts: () => ({ state: vts.state, status: status.vts, pin: vts.pin, pose: vts.pose,
-      offset: { dx: follower.dx, dy: follower.dy, rot: follower.rot, logSize: follower.logSize } }),
+      offset: { dx: follower.dx, dy: follower.dy, rot: follower.rot, logSize: follower.logSize },
+      speed: { vx: follower.vx, vy: follower.vy, vRot: follower.vRot, vLogSize: follower.vLogSize },
+      pulls: slots.map((s) => { const m = s.place.angle; return pullAt(s.place.ox + 1.1 * Math.cos(m), s.place.oy + 1.1 * Math.sin(m)); }) }),
     /** Shape checks for each take's newest tree (docs/fable-consult.md, A7). */
     metrics: () => slots.map((s, k) => {
       const g = s.gens.current ?? s.gens.gens[s.gens.gens.length - 1];
