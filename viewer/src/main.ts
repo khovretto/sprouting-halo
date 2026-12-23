@@ -224,6 +224,8 @@ function start() {
 
   const backUnder = new Instances(), back = new Instances(), backDeco = new Instances();
   const front = new Instances(), frontDeco = new Instances();
+  /** Above everything, the live halo's leaves too: the Christmas star. */
+  const top = new Instances();
   const batches: Batch[] = [
     // Dim, larger under-leaves beneath the take plants' branches (depth without glow).
     { kind: 'sprite', inst: backUnder },
@@ -231,6 +233,7 @@ function start() {
     { kind: 'sprite', inst: backDeco },
     { kind: 'stroke', inst: front },
     { kind: 'sprite', inst: frontDeco },
+    { kind: 'stroke', inst: top },
   ];
   const layerU = new LayerUniforms();
 
@@ -999,7 +1002,7 @@ function start() {
         const long = i % 2 === 0;
         const shimmer = 0.75 + 0.25 * Math.sin(tt * (2.1 + 0.37 * i) + i * 1.7);
         const len = (long ? 2.3 : 1.45) * (0.8 + 0.2 * tw) * shimmer * (1 + 0.45 * lift);
-        front.stroke(0, 0, len * Math.cos(ang), len * Math.sin(ang), long ? 0.05 : 0.035, 0.002, 0, 0,
+        top.stroke(0, 0, len * Math.cos(ang), len * Math.sin(ang), long ? 0.05 : 0.035, 0.002, 0, 0,
           lerp(r, 1, 0.55), lerp(g, 1, 0.55), lerp(b, 1, 0.55), alpha * Math.min(1, 0.55 * tw) * shimmer, glow * 1.2, L);
       }
     }
@@ -1007,10 +1010,10 @@ function start() {
     const n = Math.max(3, Math.round(st.points)), wide = 0.62 * Math.tan(Math.PI / n);
     for (let i = 0; i < n; i++) {
       const ang = Math.PI / 2 + (i * TAU) / n;
-      front.stroke(0, 0, Math.cos(ang), Math.sin(ang), wide, 0.012, 0, 0, r, g, b, alpha, glow, L);
+      top.stroke(0, 0, Math.cos(ang), Math.sin(ang), wide, 0.012, 0, 0, r, g, b, alpha, glow, L);
     }
     // A hot middle.
-    front.stroke(0, 0, 0, 0.001, 0.2, 0.2, 0, 0, lerp(r, 1, 0.7), lerp(g, 1, 0.7), lerp(b, 1, 0.7), alpha, glow * 1.3, L);
+    top.stroke(0, 0, 0, 0.001, 0.2, 0.2, 0, 0, lerp(r, 1, 0.7), lerp(g, 1, 0.7), lerp(b, 1, 0.7), alpha, glow * 1.3, L);
     return true;
   }
 
@@ -1707,6 +1710,7 @@ function start() {
     backDeco.reset();
     front.reset();
     frontDeco.reset();
+    top.reset();
     let layer = 0;
 
     /**
