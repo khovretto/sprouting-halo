@@ -12,6 +12,8 @@ Viewer only (same bus, v5).
   the trees move, tilt and grow with it. "Follow the whole model" is the fallback for a VTube
   Studio that cannot track a point. The permission and the pin sync to the OBS source.
   `tools/fake_vts.mjs` stands in for VTube Studio when testing.
+- **Christmas star:** the ★ in the panel's title bar (or Look → Christmas star) floats a glowing
+  star above the avatar's head. It bobs, its rays shimmer, and it brightens with the voice.
 - **Second halo (Ru):** Setup → Second halo adds a second live halo inside the first, with its
   own look and reaction: switch on the Ru chip next to Advanced and what you change under Look
   and Reaction is for the second halo only (the settings a live halo uses are outlined green).

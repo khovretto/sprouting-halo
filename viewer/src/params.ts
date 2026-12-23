@@ -622,6 +622,25 @@ export const defaults = {
     /** What the picture is pinned to, and where the avatar was when it fitted (hidden row; vts.ts). */
     pin: '',
   },
+  /** A star floating above the head (the Christmas update): a toggle, never part of a preset. */
+  star: {
+    enabled: false,
+    /** Tip-to-centre size, and how far above the top of the head it floats (avatar.headY + headR). */
+    size: 0.2,
+    height: 0.3,
+    colour: '#ffd76a',
+    /** How strongly it glows. */
+    glow: 1.4,
+    /** How much it bobs and sways (0 = it hangs still). */
+    float: 1,
+    /** How much its rays shimmer (0 = no rays). */
+    twinkle: 1,
+    /** How much your voice brightens it (loudness and note starts). */
+    voice: 0.7,
+    /** Sideways from the middle of the head. */
+    x: 0,
+    points: 5,
+  },
   /** A second live halo with its own look and reaction (ru.ts; edited with the Ru chip of the
    *  panel). It sits inside the first, concentric. A parameter in VTube Studio (a toggle or an
    *  expression of the model, a tracking value, a parameter another plugin sets) makes the two

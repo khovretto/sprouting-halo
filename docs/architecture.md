@@ -150,6 +150,8 @@ OBS page through the normal settings sync.
   `halo2Mix` moves; the outside one gets the track's features, the inside one the same with the
   voice silenced, and only part of its opacity (`halo2.inner`; `LayerUniforms.opacity`,
   `u_org[].z`, multiplied into the alpha in both vertex shaders).
+- **The Christmas star** (`star.*`, `drawStar` in main.ts): a few tapered strokes on a layer of
+  its own, drawn last, placed from the avatar's head circle.
 - **The second halo's own settings** (`viewer/src/ru.ts`): overrides `{ "section.key": value }`
   kept as JSON in the hidden setting `halo2.look`. `withRu` (main.ts) swaps a copy of every
   overridden section into `params` while the second halo is updated and drawn, so all the code

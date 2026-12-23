@@ -160,6 +160,14 @@ not the head as it moves with your face. Use it when the status says that this V
 cannot pin to a point: pinning to a point needs a VTube Studio with ArtMesh tracking in its
 plugin API (in the beta version first). Zooming the model is not followed in this mode.
 
+### The Christmas star
+
+The **★** chip in the panel's title bar floats a glowing star above your avatar's head, like the
+one on top of a Christmas tree. It bobs gently, its rays shimmer, and it brightens when you sing.
+**Look → Christmas star** has its size, height above the head, colour, glow, how much it floats
+and twinkles, and how much your voice brightens it. Where the head is comes from Fit to avatar,
+and the star follows the avatar with the rest of the picture. No preset changes it.
+
 ### A second halo with its own look (Ru)
 
 **Setup → Second halo** adds a second live halo inside the first, concentric with it. It has its

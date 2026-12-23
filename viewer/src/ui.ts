@@ -36,6 +36,7 @@ const HARD: Record<string, [number, number]> = {
   'layout.tierFrom': [1, 99],
   'layout.spinFrom': [1, 99],
   'halo.origins': [1, 32],
+  'star.points': [3, 16],
   'halo.sproutLength': [3, 400],
   'halo.squish': [0, 0.95],
   'plants.maxNodes': [50, 20000],
@@ -92,6 +93,14 @@ const RANGES: Record<string, Spec> = {
   'vts.size': { min: 0, max: 2 },
   'vts.smooth': { min: 0, max: 0.5 },
   'vts.sway': { min: 0, max: 3 },
+  'star.size': { min: 0.05, max: 0.6 },
+  'star.height': { min: -0.5, max: 1.5 },
+  'star.glow': { min: 0, max: 4 },
+  'star.float': { min: 0, max: 3 },
+  'star.twinkle': { min: 0, max: 2 },
+  'star.voice': { min: 0, max: 2 },
+  'star.x': { min: -1.5, max: 1.5 },
+  'star.points': { min: 4, max: 8, step: 1 },
   'halo2.mode': { options: { Off: 'off', 'As the parameter says': 'parameter', 'First outside': 'first', 'Second outside': 'second' } },
   'halo2.when': { options: { Above: 'above', Below: 'below' } },
   'halo2.threshold': { min: -1, max: 1 },
@@ -555,6 +564,7 @@ const CSS = `
 .sprout-panel .sprout-chip:hover { color: var(--text); background: rgba(255,255,255,0.07); }
 .sprout-panel .sprout-chip.on { color: var(--accent); border-color: rgba(143,208,255,0.45); background: var(--accent-soft); }
 .sprout-panel .sprout-chip.sprout-round { width: 22px; padding: 0; }
+.sprout-panel .sprout-chip-star.on { color: #ffd76a; border-color: rgba(255,215,106,0.6); background: rgba(255,215,106,0.14); }
 .sprout-panel .sprout-chip-ru.on { color: #6ee7a0; border-color: rgba(74,222,128,0.6); background: rgba(74,222,128,0.14); }
 .sprout-panel.sprout-ru-on .sprout-halo-key { outline: 1px solid rgba(74,222,128,0.75); outline-offset: -2px; border-radius: 4px; }
 .sprout-panel.sprout-ru-on .sprout-preset[data-kind="visual"], .sprout-panel.sprout-ru-on .sprout-preset[data-kind="reactivity"],
@@ -795,6 +805,15 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
     updateMarks();
   });
   syncRu();
+  // The Christmas star above the head (star.enabled).
+  const starBtn = button(titleBar, '★', 'The Christmas star above your avatar\'s head: on or off. Its size, colour and glow are under Look, Christmas star.', 'sprout-chip sprout-round sprout-chip-star');
+  starBtn.addEventListener('click', () => {
+    p.star.enabled = !p.star.enabled;
+    quietUntil = performance.now() + 60;
+    pane.refresh();
+    updateMarks();
+    userChange();
+  });
   const foldAllBtn = button(titleBar, 'Fold all', '', 'sprout-chip');
   button(titleBar, '?', 'Show every keyboard shortcut.\nKey: /', 'sprout-chip sprout-round').addEventListener('click', () => toggleSheet());
   const foldBtn = button(titleBar, '–', '', 'sprout-chip sprout-round');
@@ -1349,7 +1368,8 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
     const fRows: Row[] = [];
     folderRows.push({ folder, rows: fRows });
     const place = (path: string, folders: Folder[], groups: Row[][], where: string) => {
-      addRow(folders[folders.length - 1], path, groups, spec.tab !== 'setup');
+      // (the star is one for the whole picture, not the second halo's)
+      addRow(folders[folders.length - 1], path, groups, spec.tab !== 'setup' && !path.startsWith('star.'));
       pathFolders.set(path, folders);
       pathTab.set(path, spec.tab);
       pathTrail.set(path, where);
@@ -1487,6 +1507,7 @@ export function buildUI(container: HTMLElement, p: Params, actions: UIActions, s
     }
   }
   function markRows() {
+    starBtn.classList.toggle('on', p.star.enabled);
     for (const e of editors) {
       e.ed.set(String(e.obj[e.key]));
       e.ed.setTake(p.colours.take1);

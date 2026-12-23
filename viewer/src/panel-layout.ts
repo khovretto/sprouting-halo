@@ -43,6 +43,7 @@ export const FOLDER_HINTS: Record<string, string> = {
   twist: 'Branches that wind like a corkscrew, gnarl like old wood, curl at the tips or are wound like rope.',
   halo: 'The live vine looping round the ring while you record: where it grows from, how long it trails and what sprouts from it.',
   glow: 'Bloom around everything: how strong and wide, its colour, and how it steps back where branches are dense so the detail shows.',
+  star: 'A star floating above your avatar\'s head, like the one on top of a Christmas tree. It bobs, its rays shimmer, and it brightens with your voice. Where the head is comes from Fit to avatar (head centre and radius), and it follows the avatar with everything else. The ★ in the title bar switches it too. No preset touches it.',
   many: 'Behaviour with many takes: how neighbouring plants interleave, how the canopy shrinks, and the optional carousel spin.',
   // Reaction
   phrases: 'How the trees grow while you sing, and what counts as a phrase: a new tree or a new branch for each one.',
@@ -130,6 +131,11 @@ export const FOLDERS: FolderSpec[] = [
     id: 'glow', tab: 'look', title: 'Glow',
     keys: ['glow.strength', 'glow.radius', 'glow.base', 'look.decoGlow', 'glow.tint', 'glow.tintAmount', 'glow.shadow', 'glow.shadowColour'],
     advanced: ['glow.tintFlat', 'glow.wide', 'glow.crowd', 'glow.inkMask', 'glow.knee'],
+  },
+  {
+    id: 'star', tab: 'look', title: 'Christmas star', note: 'above the head',
+    keys: ['star.enabled', 'star.size', 'star.height', 'star.colour', 'star.glow', 'star.float', 'star.twinkle', 'star.voice'],
+    advanced: ['star.x', 'star.points'],
   },
   {
     id: 'many', tab: 'look', title: 'Many takes',
@@ -385,7 +391,7 @@ export const RIG_KEYS = new Set([
 
 export function scopeOf(path: string): Scope {
   if (LOCAL_KEYS.has(path) || path.startsWith('fake.')) return 'local';
-  if (RIG_KEYS.has(path) || path.startsWith('avatar.') || path.startsWith('perf.') || path.startsWith('vts.') || path.startsWith('halo2.')) return 'rig';
+  if (RIG_KEYS.has(path) || path.startsWith('avatar.') || path.startsWith('perf.') || path.startsWith('vts.') || path.startsWith('halo2.') || path.startsWith('star.')) return 'rig';
   return 'look';
 }
 
@@ -694,6 +700,8 @@ Object.assign(LABELS, {
   'vts.enabled': 'follow the avatar', 'vts.move': 'moves with it', 'vts.rotate': 'turns with it', 'vts.size': 'grows with it',
   'vts.smooth': 'catch-up time (s)', 'vts.port': 'VTube Studio port',
   'vts.sway': 'branches trail behind', 'vts.swayTurn': 'trail when tilting',
+  'star.enabled': 'star above the head', 'star.size': 'size', 'star.height': 'height above the head', 'star.colour': 'colour', 'star.glow': 'glow',
+  'star.float': 'floating', 'star.twinkle': 'twinkling rays', 'star.voice': 'brightens with voice', 'star.x': 'sideways', 'star.points': 'points',
   'halo2.mode': 'second halo', 'halo2.param': 'VTube Studio parameter', 'halo2.when': 'outside while it is', 'halo2.threshold': 'than',
   'halo2.fade': 'change places in (s)', 'halo2.inner': 'inside halo shows', 'halo2.x': 'sideways from the first', 'halo2.y': 'up from the first', 'halo2.size': 'size', 'halo2.tilt': 'tilt (deg)',
 });
@@ -715,6 +723,12 @@ Object.assign(TIPS, {
   'halo2.y': 'The second halo moved off the first\'s centre: this far up (negative = down). 0 = concentric.',
   'halo2.size': 'The second halo\'s size, as a multiple of the ring it sits on.',
   'halo2.tilt': 'The second halo turned by this many degrees.',
+  'star.enabled': 'Show the star above the head. The ★ in the title bar does the same.',
+  'star.height': 'How far above the top of the head the star floats (the head is the circle under Fit to avatar, Advanced).',
+  'star.float': 'How much the star bobs up and down and sways. 0 = it hangs still.',
+  'star.twinkle': 'Thin rays of light through the star that slowly turn and shimmer. 0 = none.',
+  'star.voice': 'How much louder singing and note starts brighten the star and lengthen its rays. 0 = it does not react.',
+  'star.points': 'How many points the star has.',
   'vts.port': 'The port of VTube Studio\'s plugin API (its settings show it; 8001 unless you changed it).',
   'glow.tint': 'A colour the glow leans toward; the branches and leaves keep their own colours.',
   'glow.tintAmount': 'How far the glow leans toward the glow colour.',
